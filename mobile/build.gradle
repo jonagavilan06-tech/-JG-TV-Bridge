@@ -1,16 +1,19 @@
 plugins { id 'com.android.application' }
+
 android {
- namespace 'com.jg.tvbridge.mobile'
- compileSdk 35
- defaultConfig {
-  applicationId 'com.jg.tvbridge.mobile'
-  minSdk 24
-  targetSdk 28
-  versionCode 3
-  versionName '0.2.1'
- }
+    namespace 'com.jg.tvbridge.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.jg.tvbridge.mobile'
+        minSdk 24
+        targetSdk 28
+        versionCode 4
+        versionName '0.2.2'
+    }
 }
+
 dependencies {
- implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
- implementation 'androidx.core:core:1.15.0'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'androidx.core:core:1.15.0'
 }
