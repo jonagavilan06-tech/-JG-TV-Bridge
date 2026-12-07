@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'com.jg.tvbridge.mobile'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'com.jg.tvbridge.mobile'
+  minSdk 23
+  targetSdk 28
+  versionCode 1
+  versionName '0.1.0'
+ }
+}
