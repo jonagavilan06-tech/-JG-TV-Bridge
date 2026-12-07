@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: JG TV Bridge Relay
+  version: 0.1.0
+  description: API autenticada para consultar el estado del teléfono puente y enviar solicitudes permitidas a la TV vinculada.
+servers:
+  - url: https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  schemas:
+    RelayStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+      required: [connected]
+    TvStatusRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [tv_status]
+        parameters:
+          type: object
+      required: [action]
+    TvStatusResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        result:
+          type: object
+          additionalProperties: true
+      required: [ok]
+security:
+  - BearerAuth: []
+paths:
+  /v1/status:
+    get:
+      operationId: getBridgeConnectionStatus
+      summary: Comprobar si el móvil está conectado al relay
+      responses:
+        "200":
+          description: Estado del canal persistente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelayStatus"
+        "401":
+          description: Token inválido
+  /v1/command:
+    post:
+      operationId: sendTvStatusRequest
+      summary: Consultar el estado de la TV vinculada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TvStatusRequest"
+      responses:
+        "200":
+          description: Resultado devuelto por la TV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TvStatusResponse"
+        "401":
+          description: Token inválido
+        "503":
+          description: Móvil desconectado
+        "504":
+          description: Tiempo de espera agotado
