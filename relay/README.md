@@ -34,7 +34,7 @@ El primer despliegue crea el Durable Object SQLite. El plan gratuito tiene lími
 
 ## Protocolo del móvil
 
-El móvil se conecta a `wss://TU-WORKER.workers.dev/device/ws?token=DEVICE_TOKEN`.
+El móvil se conecta a `wss://TU-WORKER.workers.dev/device/ws`, enviando `Authorization: Bearer DEVICE_TOKEN` en el encabezado de la conexión.
 
 El relay envía:
 ```json
