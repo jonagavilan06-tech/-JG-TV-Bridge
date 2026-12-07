@@ -31,13 +31,12 @@ export default {
     }
 
     if (url.pathname === "/device/ws" && request.method === "GET") {
-      const token = url.searchParams.get("token") || "";
-      if (!env.DEVICE_TOKEN || token !== env.DEVICE_TOKEN) return json({ error: "unauthorized" }, 401);
+      if (!authorized(request, env.DEVICE_TOKEN)) return json({ error: "unauthorized" }, 401);
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
         return json({ error: "websocket_upgrade_required" }, 426);
       }
       const id = env.RELAY_HUB.idFromName("primary-tv");
-      return env.RELAY_HUB.get(id).fetch("https://relay.internal/connect", request);
+      return env.RELAY_HUB.get(id).fetch(new Request("https://relay.internal/connect", request));
     }
 
     if (url.pathname === "/v1/status" && request.method === "GET") {
