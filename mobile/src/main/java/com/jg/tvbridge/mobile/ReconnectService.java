@@ -61,8 +61,9 @@ public class ReconnectService extends Service {
             return;
         }
 
-        HttpUrl wsUrl = parsed.newBuilder().addQueryParameter("token", token).build();
-        Request request = new Request.Builder().url(wsUrl).build();
+        HttpUrl wsUrl = parsed.newBuilder().build();
+        Request request = new Request.Builder().url(wsUrl)
+                .header("Authorization", "Bearer " + token).build();
         relayConnecting = true;
         update("Conectando con el relay seguro…");
 
