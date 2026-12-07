@@ -8,12 +8,13 @@ android {
         applicationId 'com.jg.tvbridge.mobile'
         minSdk 24
         targetSdk 28
-        versionCode 4
-        versionName '0.2.2'
+        versionCode 5
+        versionName '0.3.0'
     }
 }
 
 dependencies {
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
     implementation 'androidx.core:core:1.15.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }
