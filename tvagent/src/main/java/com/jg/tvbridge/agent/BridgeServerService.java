@@ -38,6 +38,7 @@ public class BridgeServerService extends Service {
             prefs.edit().putString("auth_token", randomHex(32)).apply();
         if (prefs.getString("pair_secret", null) == null)
             prefs.edit().putString("pair_secret", randomHex(8)).apply();
+        try { AppCatalog.refresh(this); } catch (Exception ignored) { }
     }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
@@ -71,15 +72,15 @@ public class BridgeServerService extends Service {
 
     private void handle(Socket socket) {
         try (Socket client = socket;
-             BufferedReader in = new BufferedReader(new InputStreamReader(client.getInputStream(), "UTF-8"));
+             InputStream in = client.getInputStream();
              OutputStream out = client.getOutputStream()) {
 
-            String first = in.readLine();
+            String first = readHttpLine(in);
             String line;
             String supplied = "";
             int length = 0;
 
-            while ((line = in.readLine()) != null && !line.isEmpty()) {
+            while ((line = readHttpLine(in)) != null && !line.isEmpty()) {
                 String low = line.toLowerCase(Locale.US);
                 if (low.startsWith("x-jg-token:"))
                     supplied = line.substring(line.indexOf(':') + 1).trim();
@@ -92,14 +93,14 @@ public class BridgeServerService extends Service {
                 return;
             }
 
-            char[] data = new char[length];
+            byte[] data = new byte[length];
             int read = 0;
             while (read < length) {
                 int count = in.read(data, read, length - read);
                 if (count < 0) break;
                 read += count;
             }
-            String body = new String(data, 0, read);
+            String body = new String(data, 0, read, "UTF-8");
 
             int code = 401;
             JSONObject response = new JSONObject().put("error", "unauthorized");
@@ -136,7 +137,8 @@ public class BridgeServerService extends Service {
                         .put("capabilities", new org.json.JSONArray()
                                 .put("tv_status").put("volume_get").put("volume_set")
                                 .put("volume_up").put("volume_down").put("open_app").put("list_apps")
-                                .put("remote_direction").put("remote_ok").put("mouse_move").put("mouse_click"));
+                                .put("remote_direction").put("remote_ok").put("mouse_move").put("mouse_click")
+                                .put("smart_execute").put("analyze_screen").put("refresh_apps"));
             } else if ("POST /command HTTP/1.1".equals(first) && authenticated) {
                 try {
                     JSONObject input = new JSONObject(body);
@@ -158,6 +160,19 @@ public class BridgeServerService extends Service {
             writeResponse(out, code, response);
         } catch (Exception ignored) {
         }
+    }
+
+
+    private String readHttpLine(InputStream input) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        int value;
+        while ((value = input.read()) != -1) {
+            if (value == '\n') break;
+            if (value != '\r') bytes.write(value);
+            if (bytes.size() > 8192) throw new java.io.IOException("HTTP header too long");
+        }
+        if (value == -1 && bytes.size() == 0) return null;
+        return new String(bytes.toByteArray(), "UTF-8");
     }
 
     private JSONObject executeCommand(JSONObject input) throws Exception {
@@ -260,6 +275,21 @@ public class BridgeServerService extends Service {
                     : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled_or_gesture_failed");
         }
 
+        if ("smart_execute".equals(action)) {
+            String instruction = params.optString("instruction", "").trim();
+            if (instruction.isEmpty()) return new JSONObject().put("ok", false).put("error", "instruction_required");
+            return SmartAutomation.execute(this, instruction);
+        }
+
+        if ("analyze_screen".equals(action)) {
+            return SmartAutomation.analyzeCurrentScreen(this);
+        }
+
+        if ("refresh_apps".equals(action)) {
+            JSONObject catalog = AppCatalog.refresh(this);
+            return new JSONObject().put("ok", true).put("result", catalog);
+        }
+
         if ("open_opera".equals(action)) {
             return openOpera(params);
         }
@@ -304,6 +334,7 @@ public class BridgeServerService extends Service {
     }
 
     private JSONObject listInstalledApps() throws Exception {
+        try { AppCatalog.refresh(this); } catch (Exception ignored) { }
         PackageManager manager = getPackageManager();
         java.util.ArrayList<JSONObject> apps = new java.util.ArrayList<>();
 
