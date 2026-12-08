@@ -1,3 +1,4 @@
+// Release rebuild for JG TV Bridge remote/apps/mouse update.
 package com.jg.tvbridge.mobile;
 
 import android.app.Activity;
