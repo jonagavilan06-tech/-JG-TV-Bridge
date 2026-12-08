@@ -9,6 +9,14 @@ import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.PointF;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -39,6 +47,61 @@ public class RemoteAccessibilityService extends AccessibilityService {
         params.gravity = Gravity.TOP | Gravity.LEFT;
         try { windowManager.addView(pointerView, params); }
         catch (Exception ignored) { pointerView = null; }
+    }
+
+
+    public static boolean setTextInFocusedField(final String value) {
+        if (instance == null || value == null) return false;
+        return onMainThread(new Callable<Boolean>() {
+            @Override public Boolean call() {
+                AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+                if (root == null) return false;
+                AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                if (field == null || !field.isEditable()) field = findEditable(root);
+                if (field == null) { root.recycle(); return false; }
+                try {
+                    field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                    field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    Bundle args = new Bundle();
+                    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+                    return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                } finally {
+                    if (field != root) field.recycle();
+                    root.recycle();
+                }
+            }
+        });
+    }
+
+    private static AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node) {
+        if (node.isEditable() && node.isEnabled()) return AccessibilityNodeInfo.obtain(node);
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            AccessibilityNodeInfo found = findEditable(child);
+            child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static boolean onMainThread(final Callable<Boolean> task) {
+        final RemoteAccessibilityService service = instance;
+        if (service == null) return false;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try { return Boolean.TRUE.equals(task.call()); } catch (Exception e) { return false; }
+        }
+        final AtomicBoolean result = new AtomicBoolean(false);
+        final CountDownLatch latch = new CountDownLatch(1);
+        new Handler(Looper.getMainLooper()).post(new Runnable() {
+            @Override public void run() {
+                try { result.set(Boolean.TRUE.equals(task.call())); }
+                catch (Exception ignored) { }
+                finally { latch.countDown(); }
+            }
+        });
+        try { return latch.await(4, TimeUnit.SECONDS) && result.get(); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
     }
 
     public static void setPointerVisible(boolean visible) {
