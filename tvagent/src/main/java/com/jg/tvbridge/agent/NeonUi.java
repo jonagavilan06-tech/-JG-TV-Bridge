@@ -7,6 +7,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -38,7 +39,9 @@ public final class NeonUi {
             shape.setColor(PANEL);
             shape.setCornerRadius(dp(button, 14));
             shape.setStroke(dp(button, 1), CYAN);
-            button.setBackground(shape);
+            button.setBackground(focusBackground(button));
+            button.setFocusable(true);
+            button.setFocusableInTouchMode(false);
             button.setCompoundDrawablePadding(dp(button, 12));
             button.setCompoundDrawablesWithIntrinsicBounds(new Icon(iconFor(label)), null, null, null);
             button.setElevation(dp(button, 3));
@@ -71,6 +74,23 @@ public final class NeonUi {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) styleTree(group.getChildAt(i));
         }
+    }
+
+    private static StateListDrawable focusBackground(View view) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, focusShape(view, 0xFFFF3030, 3));
+        states.addState(new int[]{android.R.attr.state_selected}, focusShape(view, 0xFFFF3030, 3));
+        states.addState(new int[]{android.R.attr.state_pressed}, focusShape(view, 0xFFFF3030, 3));
+        states.addState(new int[0], focusShape(view, CYAN, 1));
+        return states;
+    }
+
+    private static GradientDrawable focusShape(View view, int strokeColor, int strokeWidthDp) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(PANEL);
+        shape.setCornerRadius(dp(view, 14));
+        shape.setStroke(dp(view, strokeWidthDp), strokeColor);
+        return shape;
     }
 
     private static boolean isHeading(String s) {
