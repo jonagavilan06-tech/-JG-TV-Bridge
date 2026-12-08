@@ -68,6 +68,7 @@ public class ReconnectService extends Service {
         if (base.isEmpty() || token.isEmpty()) return;
 
         if (!base.regionMatches(true, 0, "wss://", 0, 6)) {
+            saveRelayDiagnostic("ERROR: Dirección inválida. Debe comenzar con wss://\nURL configurada: " + base + "\nFecha: " + diagnosticTime());
             update("Dirección del relay inválida. Debe usar wss://");
             return;
         }
@@ -79,6 +80,9 @@ public class ReconnectService extends Service {
             request = new Request.Builder().url(base)
                     .header("Authorization", "Bearer " + token).build();
         } catch (IllegalArgumentException e) {
+            saveRelayDiagnostic("ERROR AL INTERPRETAR LA URL\nTipo: " + e.getClass().getSimpleName()
+                    + "\nDetalle: " + safeDiagnostic(e.getMessage())
+                    + "\nURL configurada: " + base + "\nFecha: " + diagnosticTime());
             update("Dirección del relay inválida. Revisa la URL guardada.");
             return;
         }
@@ -95,6 +99,8 @@ public class ReconnectService extends Service {
                     handler.removeCallbacks(reconnectTask);
                     reconnectTask = null;
                 }
+                saveRelayDiagnostic("CONEXIÓN CORRECTA\nEstado: WebSocket conectado al relay"
+                        + "\nURL: " + base + "\nFecha: " + diagnosticTime());
                 update("Relay conectado. Esperando solicitudes de ChatGPT.");
             }
 
@@ -109,7 +115,12 @@ public class ReconnectService extends Service {
             @Override public void onClosed(WebSocket webSocket, int code, String reason) {
                 relaySocket = null;
                 relayConnecting = false;
-                if (active) update("Relay desconectado. Reintentando conexión…");
+                if (active) {
+                    saveRelayDiagnostic("RELAY CERRÓ LA CONEXIÓN\nCódigo WebSocket: " + code
+                            + "\nMotivo: " + safeDiagnostic(reason) + "\nURL: " + base
+                            + "\nFecha: " + diagnosticTime());
+                    update("Relay desconectado (WebSocket " + code + "). Reintentando…");
+                }
                 scheduleRelayReconnect();
             }
 
@@ -117,19 +128,51 @@ public class ReconnectService extends Service {
                 relaySocket = null;
                 relayConnecting = false;
                 String detail;
+                StringBuilder diagnostic = new StringBuilder("ERROR DE CONEXIÓN CON EL RELAY");
                 if (response != null) {
                     detail = "HTTP " + response.code();
-                } else if (error != null && error.getMessage() != null
-                        && !error.getMessage().trim().isEmpty()) {
-                    detail = error.getMessage().trim();
+                    diagnostic.append("\nCódigo HTTP: ").append(response.code())
+                            .append("\nMensaje HTTP: ").append(safeDiagnostic(response.message()));
+                    try {
+                        if (response.body() != null) {
+                            String responseText = response.peekBody(4096).string();
+                            if (!responseText.isEmpty()) diagnostic.append("\nRespuesta del servidor: ")
+                                    .append(safeDiagnostic(responseText));
+                        }
+                    } catch (Exception ignored) { }
+                } else if (error != null) {
+                    detail = error.getClass().getSimpleName() + ": " + safeDiagnostic(error.getMessage());
+                    diagnostic.append("\nTipo de error: ").append(error.getClass().getName())
+                            .append("\nDetalle: ").append(safeDiagnostic(error.getMessage()));
                 } else {
                     detail = "sin respuesta del servidor";
+                    diagnostic.append("\nDetalle: No se recibió respuesta del servidor.");
                 }
+                diagnostic.append("\nURL: ").append(base).append("\nFecha: ").append(diagnosticTime());
+                saveRelayDiagnostic(diagnostic.toString());
                 if (detail.length() > 65) detail = detail.substring(0, 65);
                 update("Relay desconectado (" + detail + "). Reintentando…");
                 scheduleRelayReconnect();
             }
         });
+    }
+
+
+    private void saveRelayDiagnostic(String value) {
+        getSharedPreferences("paired_tv", MODE_PRIVATE).edit()
+                .putString("relay_diagnostic", value).apply();
+    }
+
+    private String safeDiagnostic(String value) {
+        if (value == null || value.trim().isEmpty()) return "No especificado";
+        String clean = value.replaceAll("(?i)(Bearer\\s+)[^\\s]+", "$1[OCULTO]")
+                .replaceAll("[\\r\\n]+", " ").trim();
+        return clean.length() > 1200 ? clean.substring(0, 1200) : clean;
+    }
+
+    private String diagnosticTime() {
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z",
+                java.util.Locale.getDefault()).format(new java.util.Date());
     }
 
     private void scheduleRelayReconnect() {
