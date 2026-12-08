@@ -4,6 +4,7 @@ import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.media.AudioManager;
 import android.os.IBinder;
 
@@ -174,6 +175,10 @@ public class BridgeServerService extends Service {
             return new JSONObject().put("ok", true).put("result", volumeInfo());
         }
 
+        if ("open_opera".equals(action)) {
+            return openOpera(params);
+        }
+
         if ("open_app".equals(action)) {
             String app = params.optString("app", "");
             String packageName = allowedPackage(app);
@@ -200,6 +205,63 @@ public class BridgeServerService extends Service {
         int percent = max == 0 ? 0 : Math.round(current * 100f / max);
         return new JSONObject().put("device", android.os.Build.MODEL)
                 .put("volume", current).put("maxVolume", max).put("volumePercent", percent);
+    }
+
+    private JSONObject openOpera(JSONObject params) throws Exception {
+        PackageManager manager = getPackageManager();
+        String operaPackage = null;
+        String exactMatch = null;
+
+        for (android.content.pm.ApplicationInfo appInfo : manager.getInstalledApplications(0)) {
+            String label;
+            try {
+                label = manager.getApplicationLabel(appInfo).toString();
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (label.equalsIgnoreCase("Opera")) {
+                exactMatch = appInfo.packageName;
+                break;
+            }
+            if (label.toLowerCase(Locale.US).contains("opera") && operaPackage == null) {
+                operaPackage = appInfo.packageName;
+            }
+        }
+
+        if (exactMatch != null) operaPackage = exactMatch;
+        if (operaPackage == null) {
+            return new JSONObject().put("ok", false)
+                    .put("error", "opera_not_installed")
+                    .put("message", "No se encontró una aplicación instalada cuyo nombre contenga Opera.");
+        }
+
+        String targetUrl = params.optString("url", "").trim();
+        Intent launch;
+        if (!targetUrl.isEmpty()) {
+            launch = new Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl));
+            launch.setPackage(operaPackage);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (launch.resolveActivity(manager) == null) {
+                return new JSONObject().put("ok", false)
+                        .put("error", "opera_cannot_open_url")
+                        .put("package", operaPackage);
+            }
+        } else {
+            launch = manager.getLaunchIntentForPackage(operaPackage);
+            if (launch == null) {
+                return new JSONObject().put("ok", false)
+                        .put("error", "opera_no_launch_activity")
+                        .put("package", operaPackage);
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+
+        startActivity(launch);
+        JSONObject result = new JSONObject()
+                .put("opened", "Opera")
+                .put("package", operaPackage);
+        if (!targetUrl.isEmpty()) result.put("url", targetUrl);
+        return new JSONObject().put("ok", true).put("result", result);
     }
 
     private String allowedPackage(String app) {
