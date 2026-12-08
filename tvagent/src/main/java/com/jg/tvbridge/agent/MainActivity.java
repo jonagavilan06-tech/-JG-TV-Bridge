@@ -7,6 +7,8 @@ import android.graphics.Bitmap;
 import android.view.Gravity;
 import android.widget.*;
 import android.content.*;
+import android.content.pm.PackageManager;
+import rikka.shizuku.Shizuku;
 import android.provider.Settings;
 import android.content.ComponentName;
 import android.text.TextUtils;
@@ -23,10 +25,22 @@ public class MainActivity extends Activity {
  private ImageView qr;
  private SharedPreferences prefs;
  private Button updateButton;
+ private TextView pointerActionStatus;
+ private static final int SHIZUKU_PERMISSION_REQUEST = 4102;
+ private final Shizuku.OnRequestPermissionResultListener shizukuPermissionListener = (requestCode, grantResult) -> {
+  if(requestCode!=SHIZUKU_PERMISSION_REQUEST)return;
+  if(grantResult==PackageManager.PERMISSION_GRANTED){
+   if(pointerActionStatus!=null)pointerActionStatus.setText("Shizuku autorizado. Ejecutando selección…");
+   performPointerSelectionWithPermission();
+  }else if(pointerActionStatus!=null){
+   pointerActionStatus.setText("Permiso de Shizuku denegado. Autoriza JG TV Bridge desde la ventana de Shizuku.");
+  }
+ };
 
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   prefs=getSharedPreferences("bridge",MODE_PRIVATE);
+  Shizuku.addRequestPermissionResultListener(shizukuPermissionListener);
   if(prefs.getString("auth_token",null)==null)prefs.edit().putString("auth_token",randomHex(32)).apply();
   if(prefs.getString("device_id",null)==null)prefs.edit().putString("device_id",UUID.randomUUID().toString()).apply();
   if(prefs.getString("pair_secret",null)==null)prefs.edit().putString("pair_secret",randomHex(8)).apply();
@@ -69,9 +83,33 @@ public class MainActivity extends Activity {
   root.addView(accessibilityHelp);
 
   Button accessibility=new Button(this);
-  accessibility.setText("Solicitar permiso para mostrar el puntero");
+  accessibility.setText("Mostrar / activar flecha");
   root.addView(accessibility);
   accessibility.setOnClickListener(v->requestOverlayPermission());
+
+  TextView pointerControlsTitle=new TextView(this);
+  pointerControlsTitle.setTextColor(Color.WHITE);
+  pointerControlsTitle.setTextSize(18);
+  pointerControlsTitle.setPadding(0,18,0,6);
+  pointerControlsTitle.setText("CONTROLES DE LA FLECHA");
+  root.addView(pointerControlsTitle);
+
+  pointerActionStatus=new TextView(this);
+  pointerActionStatus.setTextColor(0xFFB0BEC5);
+  pointerActionStatus.setTextSize(13);
+  pointerActionStatus.setPadding(0,4,0,8);
+  pointerActionStatus.setText("OK utiliza Shizuku para tocar en la posición actual de la flecha.");
+  root.addView(pointerActionStatus);
+
+  Button selectPointer=new Button(this);
+  selectPointer.setText("OK / SELECCIONAR");
+  root.addView(selectPointer);
+  selectPointer.setOnClickListener(v->performPointerSelection());
+
+  Button hidePointer=new Button(this);
+  hidePointer.setText("OCULTAR FLECHA");
+  root.addView(hidePointer);
+  hidePointer.setOnClickListener(v->hidePointer());
 
   updateInfo=new TextView(this);
   updateInfo.setTextColor(Color.WHITE);
@@ -136,6 +174,57 @@ public class MainActivity extends Activity {
   refreshPointerStatus();
  }
 
+ private void performPointerSelection(){
+  if(!PointerOverlayService.isAvailable()){
+   if(pointerActionStatus!=null)pointerActionStatus.setText("La flecha no está activa. Pulsa primero “Mostrar / activar flecha”.");
+   return;
+  }
+  if(!Shizuku.pingBinder()){
+   if(pointerActionStatus!=null)pointerActionStatus.setText("Shizuku no está activo. Inícialo desde Termux y vuelve a pulsar OK.");
+   return;
+  }
+  try{
+   if(Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED){
+    if(pointerActionStatus!=null)pointerActionStatus.setText("Solicitando autorización de Shizuku para ejecutar el toque…");
+    Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST);
+    return;
+   }
+   performPointerSelectionWithPermission();
+  }catch(Exception error){
+   if(pointerActionStatus!=null)pointerActionStatus.setText("No se pudo solicitar Shizuku: "+error.getMessage());
+  }
+ }
+
+ private void performPointerSelectionWithPermission(){
+  int[] position=PointerOverlayService.getPointerPosition();
+  if(position==null){
+   if(pointerActionStatus!=null)pointerActionStatus.setText("No se pudo leer la posición de la flecha. Muévela y vuelve a intentar.");
+   return;
+  }
+  new Thread(()->{
+   int exitCode=-1;
+   String errorMessage=null;
+   try{
+    Process process=Shizuku.newProcess(new String[]{"/system/bin/input","tap",String.valueOf(position[0]),String.valueOf(position[1])},null,null);
+    exitCode=process.waitFor();
+   }catch(Exception error){errorMessage=error.getMessage();}
+   final int result=exitCode;
+   final String error=errorMessage;
+   runOnUiThread(()->{
+    if(pointerActionStatus==null)return;
+    if(result==0)pointerActionStatus.setText("Selección enviada en X="+position[0]+", Y="+position[1]+".");
+    else pointerActionStatus.setText("No se pudo ejecutar el toque mediante Shizuku"+(error==null?" (código "+result+")":": "+error));
+   });
+  },"JGTVBridgeShizukuTap").start();
+ }
+
+ private void hidePointer(){
+  prefs.edit().putBoolean("pointer_hidden",true).apply();
+  stopService(new Intent(this,PointerOverlayService.class));
+  RemoteAccessibilityService.setPointerVisible(false);
+  if(pointerActionStatus!=null)pointerActionStatus.setText("Flecha oculta. Para mostrarla otra vez, pulsa “Mostrar / activar flecha”.");
+ }
+
  private boolean hasOverlayPermission(){
   if(android.os.Build.VERSION.SDK_INT<23)return true;
   try{return Settings.canDrawOverlays(this);}
@@ -144,7 +233,7 @@ public class MainActivity extends Activity {
 
  private void requestOverlayPermission(){
   if(hasOverlayPermission()){
-   startPointerOverlay();
+   if(!prefs.getBoolean("pointer_hidden",false))startPointerOverlay();
    refreshPointerStatus();
    if(info!=null)info.setText("Permiso de superposición ya concedido. El puntero flotante está habilitado.");
    return;
@@ -169,6 +258,8 @@ public class MainActivity extends Activity {
 
  private void startPointerOverlay(){
   if(!hasOverlayPermission())return;
+  prefs.edit().putBoolean("pointer_hidden",false).apply();
+  RemoteAccessibilityService.setPointerVisible(true);
   try{startService(new Intent(this,PointerOverlayService.class));}
   catch(Exception ignored){}
  }
@@ -258,6 +349,11 @@ public class MainActivity extends Activity {
    }
   }catch(Exception ignored){}
   return "0.0.0.0";
+ }
+
+ @Override protected void onDestroy(){
+  Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener);
+  super.onDestroy();
  }
 
  private String randomHex(int count){
