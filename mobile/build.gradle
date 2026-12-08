@@ -1,3 +1,4 @@
+// Release rebuild: remote control, neon mouse and installed apps
 plugins { id 'com.android.application' }
 
 android {
