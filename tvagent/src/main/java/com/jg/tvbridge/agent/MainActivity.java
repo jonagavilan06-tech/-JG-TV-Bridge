@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);root.setPadding(28,22,28,22);root.setBackgroundColor(Color.rgb(12,18,32));
  TextView title=new TextView(this);title.setText("JG TV Bridge Agent");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
  TextView version=new TextView(this);version.setTextColor(0xFFB0BEC5);version.setText("Versión instalada: "+getInstalledVersion());root.addView(version);
+ Button accessibility=new Button(this);accessibility.setText("Activar control remoto y puntero");root.addView(accessibility);accessibility.setOnClickListener(v->{try{startActivity(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));}catch(Exception e){info.setText("No se pudieron abrir los ajustes de accesibilidad: "+e.getMessage());}});
  updateInfo=new TextView(this);updateInfo.setTextColor(Color.WHITE);updateInfo.setTextSize(15);updateInfo.setPadding(0,12,0,4);updateInfo.setText("Comprobando actualizaciones…");root.addView(updateInfo);
  updateButton=new Button(this);updateButton.setText("Buscar actualización");root.addView(updateButton);
  updateButton.setOnClickListener(v->TvAgentUpdater.check(this,updateInfo,updateButton));
