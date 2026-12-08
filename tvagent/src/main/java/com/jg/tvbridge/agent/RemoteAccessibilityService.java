@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -50,27 +51,76 @@ public class RemoteAccessibilityService extends AccessibilityService {
     }
 
 
+    private static volatile String lastInputDiagnostic = "Foco: desconocido | Teclado: desconocido | Texto actual: \"\"";
+
+    public static String getInputDiagnostic() { return lastInputDiagnostic; }
+
     public static boolean setTextInFocusedField(final String value) {
         if (instance == null || value == null) return false;
-        return onMainThread(new Callable<Boolean>() {
-            @Override public Boolean call() {
-                AccessibilityNodeInfo root = instance.getRootInActiveWindow();
-                if (root == null) return false;
-                AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (field == null || !field.isEditable()) field = findEditable(root);
-                if (field == null) { root.recycle(); return false; }
-                try {
-                    field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
-                    field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                    Bundle args = new Bundle();
-                    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
-                    return field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                } finally {
-                    if (field != root) field.recycle();
-                    root.recycle();
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            final boolean success = onMainThread(new Callable<Boolean>() {
+                @Override public Boolean call() {
+                    RemoteAccessibilityService service = instance;
+                    if (service == null) return false;
+                    AccessibilityNodeInfo root = service.getRootInActiveWindow();
+                    if (root == null) {
+                        lastInputDiagnostic = "Foco: false | Teclado: " + (service.isImeVisible() ? "activo" : "inactivo") + " | Texto actual: \"\"";
+                        return false;
+                    }
+                    AccessibilityNodeInfo field = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                    if (field == null || !field.isEditable()) {
+                        if (field != null) field.recycle();
+                        field = findEditable(root);
+                    }
+                    if (field == null) {
+                        lastInputDiagnostic = "Foco: false | Teclado: " + (service.isImeVisible() ? "activo" : "inactivo") + " | Texto actual: \"\"";
+                        root.recycle();
+                        return false;
+                    }
+                    try {
+                        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+                        field.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                        AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+                        boolean hasFocus = field.isFocused() || (focused != null && focused.isFocused());
+                        if (focused != null) focused.recycle();
+                        if (!hasFocus) {
+                            lastInputDiagnostic = "Foco: false | Teclado: " + (service.isImeVisible() ? "activo" : "inactivo")
+                                    + " | Texto actual: \"" + String.valueOf(field.getText()) + "\"";
+                            return false;
+                        }
+                        Bundle args = new Bundle();
+                        args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value);
+                        boolean action = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                        CharSequence current = field.getText();
+                        boolean verified = action && current != null && value.contentEquals(current);
+                        lastInputDiagnostic = "Foco: true | Teclado: " + (service.isImeVisible() ? "activo" : "inactivo")
+                                + " | Texto actual: \"" + String.valueOf(current) + "\"";
+                        return verified;
+                    } finally {
+                        field.recycle();
+                        root.recycle();
+                    }
                 }
+            });
+            if (success) return true;
+            if (attempt < 3) {
+                try { Thread.sleep(500L); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
             }
-        });
+        }
+        return false;
+    }
+
+    private boolean isImeVisible() {
+        try {
+            for (AccessibilityWindowInfo window : getWindows()) {
+                if (window == null) continue;
+                boolean inputMethod = window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD;
+                window.recycle();
+                if (inputMethod) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
     }
 
     private static AccessibilityNodeInfo findEditable(AccessibilityNodeInfo node) {
