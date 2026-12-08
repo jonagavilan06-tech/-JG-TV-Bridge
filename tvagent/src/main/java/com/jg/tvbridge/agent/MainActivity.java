@@ -9,6 +9,7 @@ import android.widget.*;
 import android.content.*;
 import android.provider.Settings;
 import android.content.ComponentName;
+import android.text.TextUtils;
 import android.net.wifi.WifiManager;
 import android.text.format.Formatter;
 import com.google.zxing.BarcodeFormat;
