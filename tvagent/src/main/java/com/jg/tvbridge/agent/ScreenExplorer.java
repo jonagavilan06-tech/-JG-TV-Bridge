@@ -31,6 +31,9 @@ public final class ScreenExplorer {
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED)
             return fail("shizuku_permission_missing", "JG TV Bridge Agent no tiene autorización de Shizuku.");
 
+        // Habilitar el servicio propio mediante el UID shell de Shizuku cuando el firmware lo permita.
+        ensureAccessibilityService();
+
         String appName = extractApp(command);
         String packageName = resolveApp(context, appName);
         if (packageName == null)
@@ -101,6 +104,22 @@ public final class ScreenExplorer {
         }
     }
 
+    private static void ensureAccessibilityService() {
+        try {
+            String component = "com.jg.tvbridge.agent/.RemoteAccessibilityService";
+            String current = run(new String[]{"/system/bin/settings", "get", "secure", "enabled_accessibility_services"});
+            if (current == null || "null".equalsIgnoreCase(current.trim())) current = "";
+            if (!current.contains(component)) {
+                String updated = current.trim().isEmpty() ? component : current.trim() + ":" + component;
+                run(new String[]{"/system/bin/settings", "put", "secure", "enabled_accessibility_services", updated});
+            }
+            run(new String[]{"/system/bin/settings", "put", "secure", "accessibility_enabled", "1"});
+            for (int i = 0; i < 20 && !RemoteAccessibilityService.isEnabled(); i++) Thread.sleep(250L);
+        } catch (Exception ignored) {
+            // El motor conserva el control por Shizuku input si el firmware bloquea este ajuste.
+        }
+    }
+
     public static JSONObject analyze(Context context) throws Exception {
         if (!Shizuku.pingBinder() || Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED)
             return fail("shizuku_unavailable", "Shizuku no está disponible o no está autorizado.");
@@ -137,15 +156,20 @@ public final class ScreenExplorer {
             return fail("search_field_not_found", "Se abrió " + app + ", pero no se encontró un campo de búsqueda accesible. Se inspeccionaron los controles visibles y se intentó abrir la búsqueda.");
 
         tap(field);
-        Thread.sleep(350L);
-        String focused = dump();
-        if (focused == null) return fail("search_field_focus_unverified", "Se pulsó el campo, pero no se pudo comprobar que quedara enfocado.");
+        Thread.sleep(500L);
 
-        // Vaciar el campo sin asumir que el texto anterior está seleccionado.
-        key("KEYCODE_CTRL_A");
-        key("67"); // KEYCODE_DEL
-        typeText(query);
-        Thread.sleep(450L);
+        // Primera vía: acción nativa de accesibilidad sobre el campo real.
+        // Segunda vía: eventos de teclado de Android enviados por Shizuku.
+        boolean entered = RemoteAccessibilityService.setTextInFocusedField(query);
+        if (!entered) {
+            String focused = dump();
+            if (focused == null)
+                return fail("search_field_focus_unverified", "Se pulsó el campo, pero no se pudo inspeccionar el foco de entrada.");
+            key("KEYCODE_CTRL_A");
+            key("67"); // KEYCODE_DEL
+            typeText(query);
+        }
+        Thread.sleep(650L);
 
         String typed = dump();
         if (typed == null || !norm(typed).contains(norm(query)))
