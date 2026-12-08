@@ -205,7 +205,9 @@ public class MainActivity extends Activity {
    int exitCode=-1;
    String errorMessage=null;
    try{
-    Process process=Shizuku.newProcess(new String[]{"/system/bin/input","tap",String.valueOf(position[0]),String.valueOf(position[1])},null,null);
+    java.lang.reflect.Method newProcessMethod=Shizuku.class.getDeclaredMethod("newProcess",String[].class,String[].class,String.class);
+    newProcessMethod.setAccessible(true);
+    Process process=(Process)newProcessMethod.invoke(null,new String[]{"/system/bin/input","tap",String.valueOf(position[0]),String.valueOf(position[1])},null,null);
     exitCode=process.waitFor();
    }catch(Exception error){errorMessage=error.getMessage();}
    final int result=exitCode;
