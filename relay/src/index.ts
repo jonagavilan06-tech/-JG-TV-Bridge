@@ -26,6 +26,28 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    // Proxy signed APK downloads through the Worker for older Android trust stores.
+    const updateMatch = url.pathname.match(/^\\/updates\\/tvagent\\/v(\\d+\\.\\d+\\.\\d+)\\.apk$/);
+    if (updateMatch && request.method === "GET") {
+      const version = updateMatch[1];
+      const upstream = await fetch(
+        `https://github.com/jonagavilan06-tech/-JG-TV-Bridge/releases/download/tvagent-v${version}/jg-tv-bridge-tvagent-v${version}.apk`,
+        { redirect: "follow", headers: { "User-Agent": "JG-TV-Bridge-Update-Proxy" } }
+      );
+      if (!upstream.ok || !upstream.body) {
+        return json({ error: "update_asset_unavailable", upstream_status: upstream.status }, 502);
+      }
+      return new Response(upstream.body, {
+        status: 200,
+        headers: {
+          "content-type": "application/vnd.android.package-archive",
+          "content-disposition": `attachment; filename="jg-tv-bridge-tvagent-v${version}.apk"`,
+          "cache-control": "public, max-age=300",
+          "x-content-type-options": "nosniff"
+        }
+      });
+    }
+
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ service: "JG TV Bridge Relay", status: "online", version: "0.1.0" });
     }
