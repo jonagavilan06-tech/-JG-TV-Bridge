@@ -6,10 +6,25 @@ android {
   applicationId 'com.jg.tvbridge.agent'
   minSdk 24
   targetSdk 28
-  versionCode 3
-  versionName '0.3.0'
+  versionCode 4
+  versionName '0.3.1'
+ }
+ signingConfigs {
+  release {
+   storeFile file(System.getenv("JG_KEYSTORE_PATH") ?: "release.jks")
+   storePassword System.getenv("JG_KEYSTORE_PASSWORD")
+   keyAlias System.getenv("JG_KEY_ALIAS")
+   keyPassword System.getenv("JG_KEY_PASSWORD")
+  }
+ }
+ buildTypes {
+  release {
+   signingConfig signingConfigs.release
+   minifyEnabled false
+  }
  }
 }
 dependencies {
  implementation 'com.google.zxing:core:3.5.3'
+ implementation 'androidx.core:core:1.15.0'
 }
