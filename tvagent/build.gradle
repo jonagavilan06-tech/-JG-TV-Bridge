@@ -9,8 +9,8 @@ android {
   applicationId 'com.jg.tvbridge.agent'
   minSdk 24
   targetSdk 28
-  versionCode 14
-  versionName '0.4.1'
+  versionCode 15
+  versionName '0.4.2'
  }
  signingConfigs {
   release {
@@ -30,4 +30,6 @@ android {
 dependencies {
  implementation 'com.google.zxing:core:3.5.3'
  implementation 'androidx.core:core:1.15.0'
+ implementation 'dev.rikka.shizuku:api:13.1.5'
+ implementation 'dev.rikka.shizuku:provider:13.1.5'
 }
