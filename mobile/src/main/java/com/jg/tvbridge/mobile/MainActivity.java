@@ -74,6 +74,36 @@ public class MainActivity extends Activity {
         reconnect.setText("Conectar con TV guardada");
         root.addView(reconnect);
 
+        TextView controlTitle = new TextView(this);
+        controlTitle.setText("CONTROL DE LA TELEVISIÓN");
+        controlTitle.setTextColor(Color.WHITE);
+        controlTitle.setTextSize(18);
+        controlTitle.setPadding(0, 22, 0, 8);
+        root.addView(controlTitle);
+
+        Button volumeDown = new Button(this);
+        volumeDown.setText("Volumen −");
+        root.addView(volumeDown);
+        Button volumeUp = new Button(this);
+        volumeUp.setText("Volumen +");
+        root.addView(volumeUp);
+        Button volumeRead = new Button(this);
+        volumeRead.setText("Consultar volumen");
+        root.addView(volumeRead);
+
+        Button youtube = new Button(this);
+        youtube.setText("Abrir YouTube");
+        root.addView(youtube);
+        Button netflix = new Button(this);
+        netflix.setText("Abrir Netflix");
+        root.addView(netflix);
+        Button prime = new Button(this);
+        prime.setText("Abrir Prime Video");
+        root.addView(prime);
+        Button disney = new Button(this);
+        disney.setText("Abrir Disney+");
+        root.addView(disney);
+
         TextView relayTitle = new TextView(this);
         relayTitle.setText("CONEXIÓN CON CHATGPT");
         relayTitle.setTextColor(Color.WHITE);
@@ -132,6 +162,13 @@ public class MainActivity extends Activity {
         requestNotificationPermission();
         scan.setOnClickListener(v -> scanQr());
         reconnect.setOnClickListener(v -> reconnectSaved());
+        volumeDown.setOnClickListener(v -> sendTvCommand("volume_down", new JSONObject()));
+        volumeUp.setOnClickListener(v -> sendTvCommand("volume_up", new JSONObject()));
+        volumeRead.setOnClickListener(v -> sendTvCommand("volume_get", new JSONObject()));
+        youtube.setOnClickListener(v -> openTvApp("youtube"));
+        netflix.setOnClickListener(v -> openTvApp("netflix"));
+        prime.setOnClickListener(v -> openTvApp("prime_video"));
+        disney.setOnClickListener(v -> openTvApp("disney_plus"));
         saveRelay.setOnClickListener(v -> saveRelaySettings());
 
         updateDevice();
@@ -360,6 +397,69 @@ public class MainActivity extends Activity {
         prefs.edit().putString("relay_url", url).putString("relay_token", token).apply();
         startBridgeService();
         status.setText("Datos del relay guardados. Iniciando conexión persistente…");
+    }
+
+    private void openTvApp(String app) {
+        try {
+            sendTvCommand("open_app", new JSONObject().put("app", app));
+        } catch (Exception e) {
+            status.setText("No se pudo preparar la orden: " + e.getMessage());
+        }
+    }
+
+    private void sendTvCommand(String action, JSONObject parameters) {
+        if (!hasPairing()) {
+            status.setText("Primero vincula la TV mediante QR.");
+            return;
+        }
+        status.setText("Enviando orden a la TV: " + action + "…");
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            String message;
+            try {
+                String host = prefs.getString("host", "");
+                int port = prefs.getInt("port", 8765);
+                String token = prefs.getString("token", "");
+                URL url = new URL("http://" + host + ":" + port + "/command");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setDoOutput(true);
+                connection.setConnectTimeout(5000);
+                connection.setReadTimeout(8000);
+                connection.setRequestProperty("X-JG-Token", token);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                JSONObject body = new JSONObject()
+                        .put("action", action)
+                        .put("parameters", parameters);
+                byte[] bytes = body.toString().getBytes("UTF-8");
+                connection.setFixedLengthStreamingMode(bytes.length);
+                OutputStream output = connection.getOutputStream();
+                output.write(bytes);
+                output.close();
+
+                int code = connection.getResponseCode();
+                InputStream input = code >= 200 && code < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"));
+                StringBuilder response = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) response.append(line);
+                reader.close();
+                JSONObject result = new JSONObject(response.toString());
+                if (code == 200 && result.optBoolean("ok", false)) {
+                    JSONObject data = result.optJSONObject("result");
+                    message = "Orden ejecutada.\n" + (data == null ? result.toString(2) : data.toString(2));
+                } else {
+                    message = "La TV no pudo ejecutar la orden.\n" + result.toString(2);
+                }
+            } catch (Exception e) {
+                message = "No se pudo comunicar con la TV: " + e.getMessage();
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            final String outputMessage = message;
+            runOnUiThread(() -> status.setText(outputMessage));
+        }).start();
     }
 
     private void scanQr() {
