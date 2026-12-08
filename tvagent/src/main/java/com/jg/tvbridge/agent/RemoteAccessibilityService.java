@@ -104,6 +104,48 @@ public class RemoteAccessibilityService extends AccessibilityService {
         catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
     }
 
+
+    public static boolean clickText(final String requested) {
+        if (instance == null || requested == null) return false;
+        return onMainThread(new Callable<Boolean>() {
+            @Override public Boolean call() {
+                AccessibilityNodeInfo root = instance.getRootInActiveWindow();
+                if (root == null) return false;
+                AccessibilityNodeInfo match = findText(root, requested.toLowerCase(java.util.Locale.ROOT));
+                if (match == null) { root.recycle(); return false; }
+                AccessibilityNodeInfo current = match;
+                try {
+                    while (current != null && !current.isClickable()) {
+                        AccessibilityNodeInfo parent = current.getParent();
+                        if (current != match) current.recycle();
+                        current = parent;
+                    }
+                    return current != null && current.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                } finally {
+                    if (current != null && current != match) current.recycle();
+                    match.recycle();
+                    root.recycle();
+                }
+            }
+        });
+    }
+
+    private static AccessibilityNodeInfo findText(AccessibilityNodeInfo node, String wanted) {
+        CharSequence text = node.getText();
+        CharSequence description = node.getContentDescription();
+        String actual = ((text == null ? "" : text.toString()) + " "
+                + (description == null ? "" : description.toString())).toLowerCase(java.util.Locale.ROOT);
+        if (!wanted.isEmpty() && actual.contains(wanted)) return AccessibilityNodeInfo.obtain(node);
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            AccessibilityNodeInfo found = findText(child, wanted);
+            child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     public static void setPointerVisible(boolean visible) {
         RemoteAccessibilityService service = instance;
         if (service != null && service.pointerView != null) {
