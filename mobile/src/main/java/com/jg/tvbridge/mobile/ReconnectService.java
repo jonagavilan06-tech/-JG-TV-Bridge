@@ -197,35 +197,99 @@ public class ReconnectService extends Service {
 
             String id = message.optString("id", "");
             String action = message.optString("action", "");
+            JSONObject parameters = message.optJSONObject("parameters");
+            if (parameters == null) parameters = new JSONObject();
             if (id.isEmpty()) return;
 
+            JSONObject result;
             if ("tv_status".equals(action)) {
                 JSONObject tv = readTvStatus();
-                if (tv != null) {
-                    JSONObject result = new JSONObject()
-                            .put("connected", true)
-                            .put("tv", tv);
-                    socket.send(new JSONObject()
-                            .put("type", "result")
-                            .put("id", id)
-                            .put("ok", true)
-                            .put("result", result).toString());
-                } else {
-                    socket.send(new JSONObject()
-                            .put("type", "result")
-                            .put("id", id)
-                            .put("ok", false)
-                            .put("error", "tv_unavailable").toString());
+                if (tv == null) {
+                    sendCommandResult(socket, id, false, null, "tv_unavailable");
+                    return;
                 }
+                result = new JSONObject().put("connected", true).put("tv", tv);
+            } else if ("volume_get".equals(action) || "volume_up".equals(action)
+                    || "volume_down".equals(action) || "volume_set".equals(action)
+                    || "open_app".equals(action)) {
+                result = sendTvCommand(action, parameters);
+                if (result == null) {
+                    sendCommandResult(socket, id, false, null, "tv_unavailable");
+                    return;
+                }
+                if (!result.optBoolean("ok", false)) {
+                    sendCommandResult(socket, id, false, null,
+                            result.optString("error", "tv_command_failed"));
+                    return;
+                }
+                result = result.optJSONObject("result");
             } else {
-                socket.send(new JSONObject()
-                        .put("type", "result")
-                        .put("id", id)
-                        .put("ok", false)
-                        .put("error", "unsupported_action").toString());
+                sendCommandResult(socket, id, false, null, "unsupported_action");
+                return;
             }
+
+            sendCommandResult(socket, id, true, result, null);
         } catch (Exception e) {
             android.util.Log.e("JGTVBridge", "Error procesando solicitud del relay", e);
+        }
+    }
+
+    private void sendCommandResult(WebSocket socket, String id, boolean ok,
+                                   JSONObject result, String error) throws Exception {
+        JSONObject response = new JSONObject()
+                .put("type", "result")
+                .put("id", id)
+                .put("ok", ok);
+        if (ok) response.put("result", result == null ? JSONObject.NULL : result);
+        else response.put("error", error == null ? "tv_command_failed" : error);
+        socket.send(response.toString());
+    }
+
+    private JSONObject sendTvCommand(String action, JSONObject parameters) {
+        SharedPreferences p = getSharedPreferences("paired_tv", MODE_PRIVATE);
+        String host = p.getString("host", "");
+        String token = p.getString("token", "");
+        int port = p.getInt("port", 8765);
+        if (host.isEmpty() || token.isEmpty()) return null;
+
+        HttpURLConnection c = null;
+        try {
+            URL url = new URL("http://" + host + ":" + port + "/command");
+            c = (HttpURLConnection) url.openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("X-JG-Token", token);
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+
+            JSONObject body = new JSONObject()
+                    .put("action", action)
+                    .put("parameters", parameters);
+            byte[] bytes = body.toString().getBytes("UTF-8");
+            c.setFixedLengthStreamingMode(bytes.length);
+            OutputStream out = c.getOutputStream();
+            out.write(bytes);
+            out.close();
+
+            int code = c.getResponseCode();
+            InputStream input = code >= 200 && code < 300
+                    ? c.getInputStream() : c.getErrorStream();
+            if (input == null) return new JSONObject().put("ok", false).put("error", "empty_tv_response");
+            BufferedReader reader = new BufferedReader(new InputStreamReader(input, "UTF-8"));
+            StringBuilder response = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) response.append(line);
+            reader.close();
+            JSONObject parsed = new JSONObject(response.toString());
+            if (code != 200 && parsed.optBoolean("ok", false))
+                return new JSONObject().put("ok", false).put("error", "tv_http_" + code);
+            return parsed;
+        } catch (Exception e) {
+            android.util.Log.w("JGTVBridge", "No se pudo ejecutar comando en TV", e);
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
         }
     }
 
