@@ -513,12 +513,12 @@ public final class ScreenExplorer {
     }
 
     private static String attr(String tag, String name) {
-        Matcher matcher = Pattern.compile("\\b" + Pattern.quote(name) + "=\\"([^\\"]*)\\"").matcher(tag);
+        Matcher matcher = Pattern.compile("\\b" + Pattern.quote(name) + "=\"([^\"]*)\"").matcher(tag);
         return matcher.find() ? matcher.group(1) : null;
     }
 
     private static String hierarchyPackage(String xml) {
-        Matcher matcher = Pattern.compile("<hierarchy[^>]*package=\\"([^\\"]*)\\"").matcher(xml);
+        Matcher matcher = Pattern.compile("<hierarchy[^>]*package=\"([^\"]*)\"").matcher(xml);
         return matcher.find() ? matcher.group(1) : "";
     }
 
