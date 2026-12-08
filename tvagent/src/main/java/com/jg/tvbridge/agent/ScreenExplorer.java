@@ -218,7 +218,10 @@ public final class ScreenExplorer {
         if (a.isEmpty() || b.isEmpty()) return 0;
         if (a.equals(b)) return 100;
         if (a.contains(b) || b.contains(a)) return 94;
-        String[] aa = a.split(" "), bb = b.split(" "); int best = 0;
+        String compactA = a.replace(" ", ""), compactB = b.replace(" ", "");
+        if (compactA.equals(compactB)) return 98;
+        int compactScore = 100 - distance(compactA, compactB) * 100 / Math.max(compactA.length(), compactB.length());
+        String[] aa = a.split(" "), bb = b.split(" "); int best = compactScore;
         for (String x : aa) for (String y : bb) if (x.length() > 2 && y.length() > 2) {
             int d = distance(x, y); best = Math.max(best, 100 - d * 100 / Math.max(x.length(), y.length()));
         }
