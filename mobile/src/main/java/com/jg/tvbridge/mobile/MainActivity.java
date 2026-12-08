@@ -25,6 +25,7 @@ public class MainActivity extends Activity {
     private EditText relayUrl, relayToken;
     private SharedPreferences prefs;
     private TextView updateInfo;
+    private TextView relayDiagnosticText;
     private Button updateButton;
     private String updateApkUrl;
     private static final int CAMERA_PERMISSION_REQUEST = 741;
@@ -108,6 +109,25 @@ public class MainActivity extends Activity {
         status.setPadding(0, 18, 0, 0);
         root.addView(status);
 
+        TextView diagnosticTitle = new TextView(this);
+        diagnosticTitle.setText("DIAGNÓSTICO DEL RELAY");
+        diagnosticTitle.setTextColor(Color.WHITE);
+        diagnosticTitle.setTextSize(18);
+        diagnosticTitle.setPadding(0, 22, 0, 6);
+        root.addView(diagnosticTitle);
+
+        relayDiagnosticText = new TextView(this);
+        relayDiagnosticText.setTextColor(Color.LTGRAY);
+        relayDiagnosticText.setTextSize(13);
+        relayDiagnosticText.setTextIsSelectable(true);
+        relayDiagnosticText.setPadding(0, 6, 0, 8);
+        root.addView(relayDiagnosticText);
+
+        Button copyDiagnostic = new Button(this);
+        copyDiagnostic.setText("Copiar diagnóstico");
+        root.addView(copyDiagnostic);
+        copyDiagnostic.setOnClickListener(v -> copyRelayDiagnostic());
+
         setContentView(root);
         requestNotificationPermission();
         scan.setOnClickListener(v -> scanQr());
@@ -115,6 +135,7 @@ public class MainActivity extends Activity {
         saveRelay.setOnClickListener(v -> saveRelaySettings());
 
         updateDevice();
+        refreshRelayDiagnostic();
         checkForUpdates();
         if (hasPairing()) {
             startBridgeService();
@@ -122,6 +143,32 @@ public class MainActivity extends Activity {
         }
     }
 
+
+
+    private void refreshRelayDiagnostic() {
+        if (relayDiagnosticText == null || prefs == null) return;
+        String diagnostic = prefs.getString("relay_diagnostic", "");
+        relayDiagnosticText.setText(diagnostic.isEmpty()
+                ? "Todavía no hay un diagnóstico. Guarda la dirección y el token del relay para iniciar la prueba."
+                : diagnostic);
+    }
+
+    private void copyRelayDiagnostic() {
+        String diagnostic = prefs.getString("relay_diagnostic", "");
+        if (diagnostic.isEmpty()) {
+            status.setText("Todavía no hay un diagnóstico para copiar.");
+            return;
+        }
+        android.content.ClipboardManager clipboard =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        clipboard.setPrimaryClip(ClipData.newPlainText("Diagnóstico JG TV Bridge", diagnostic));
+        status.setText("Diagnóstico copiado. Ya puedes pegarlo aquí.");
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        refreshRelayDiagnostic();
+    }
 
     private void checkForUpdates() {
         new Thread(() -> {
