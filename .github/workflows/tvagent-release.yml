@@ -3,6 +3,10 @@ name: Publish TV Agent Update
 on:
   workflow_dispatch:
   push:
+    branches: ["main"]
+    paths:
+      - "tvagent/**"
+      - ".github/workflows/tvagent-release.yml"
     tags:
       - "tvagent-v*"
 
