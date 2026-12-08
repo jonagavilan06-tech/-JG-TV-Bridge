@@ -61,7 +61,10 @@ jobs:
           if [ -z "$VERSION_NAME" ]; then echo "No se pudo leer versionName"; exit 1; fi
           APK_NAME="jg-tv-bridge-tvagent-v$VERSION_NAME.apk"
           cp tvagent/build/outputs/apk/release/tvagent-release.apk "$APK_NAME"
+          # Compatibility asset for already-installed older updaters that expected no "v" before the version.
+          cp tvagent/build/outputs/apk/release/tvagent-release.apk "jg-tv-bridge-tvagent-$VERSION_NAME.apk"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "COMPAT_APK_NAME=jg-tv-bridge-tvagent-$VERSION_NAME.apk" >> "$GITHUB_ENV"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
 
       - name: Publish TV Agent release
@@ -71,4 +74,6 @@ jobs:
           name: JG TV Bridge Agent v${{ env.VERSION_NAME }}
           target_commitish: main
           generate_release_notes: true
-          files: ${{ env.APK_NAME }}
+          files: |
+            ${{ env.APK_NAME }}
+            ${{ env.COMPAT_APK_NAME }}
