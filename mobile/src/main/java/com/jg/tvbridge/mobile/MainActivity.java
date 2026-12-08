@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(1);
         root.setPadding(28, 28, 28, 28);
-        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setGravity(Gravity.TOP);
         root.setBackgroundColor(Color.rgb(15, 23, 42));
 
         TextView title = new TextView(this);
@@ -189,6 +189,8 @@ public class MainActivity extends Activity {
         copyDiagnostic.setText("Copiar diagnóstico");
         root.addView(copyDiagnostic);
         copyDiagnostic.setOnClickListener(v -> copyRelayDiagnostic());
+
+        NeonUi.apply(root);
 
         ScrollView scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
