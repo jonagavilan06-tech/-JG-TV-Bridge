@@ -54,7 +54,7 @@ jobs:
       - name: Build signed mobile APK
         if: steps.signing.outputs.ready == 'true'
         env:
-          JG_KEYSTORE_PATH: release.jks
+          JG_KEYSTORE_PATH: mobile/release.jks
           JG_KEYSTORE_PASSWORD: ${{ secrets.JG_KEYSTORE_PASSWORD }}
           JG_KEY_ALIAS: ${{ secrets.JG_KEY_ALIAS }}
           JG_KEY_PASSWORD: ${{ secrets.JG_KEY_PASSWORD }}
