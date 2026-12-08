@@ -75,38 +75,19 @@ public class MainActivity extends Activity {
         root.addView(reconnect);
 
         TextView controlTitle = new TextView(this);
-        controlTitle.setText("CONTROL DE LA TELEVISIÓN");
+        controlTitle.setText("CENTRO DE CONTROL");
         controlTitle.setTextColor(Color.WHITE);
         controlTitle.setTextSize(18);
         controlTitle.setPadding(0, 22, 0, 8);
         root.addView(controlTitle);
 
-        Button volumeDown = new Button(this);
-        volumeDown.setText("Volumen −");
-        root.addView(volumeDown);
-        Button volumeUp = new Button(this);
-        volumeUp.setText("Volumen +");
-        root.addView(volumeUp);
-        Button volumeRead = new Button(this);
-        volumeRead.setText("Consultar volumen");
-        root.addView(volumeRead);
+        Button remoteSection = new Button(this);
+        remoteSection.setText("Control remoto");
+        root.addView(remoteSection);
 
-        Button youtube = new Button(this);
-        youtube.setText("Abrir YouTube");
-        root.addView(youtube);
-        Button netflix = new Button(this);
-        netflix.setText("Abrir Netflix");
-        root.addView(netflix);
-        Button prime = new Button(this);
-        prime.setText("Abrir Prime Video");
-        root.addView(prime);
-        Button disney = new Button(this);
-        disney.setText("Abrir Disney+");
-        root.addView(disney);
-
-        Button listApps = new Button(this);
-        listApps.setText("Detectar todas las aplicaciones de la TV");
-        root.addView(listApps);
+        Button appsSection = new Button(this);
+        appsSection.setText("Todas las aplicaciones");
+        root.addView(appsSection);
 
         TextView operaTitle = new TextView(this);
         operaTitle.setText("PRUEBA DE INSTRUCCIONES PARA OPERA");
@@ -200,14 +181,10 @@ public class MainActivity extends Activity {
         requestNotificationPermission();
         scan.setOnClickListener(v -> scanQr());
         reconnect.setOnClickListener(v -> reconnectSaved());
-        volumeDown.setOnClickListener(v -> sendTvCommand("volume_down", new JSONObject()));
-        volumeUp.setOnClickListener(v -> sendTvCommand("volume_up", new JSONObject()));
-        volumeRead.setOnClickListener(v -> sendTvCommand("volume_get", new JSONObject()));
-        youtube.setOnClickListener(v -> openTvApp("youtube"));
-        netflix.setOnClickListener(v -> openTvApp("netflix"));
-        prime.setOnClickListener(v -> openTvApp("prime_video"));
-        disney.setOnClickListener(v -> openTvApp("disney_plus"));
-        listApps.setOnClickListener(v -> sendTvCommand("list_apps", new JSONObject()));
+        remoteSection.setOnClickListener(v ->
+                startActivity(new Intent(this, RemoteControlActivity.class)));
+        appsSection.setOnClickListener(v ->
+                startActivity(new Intent(this, AppsActivity.class)));
         executeOperaCommand.setOnClickListener(v ->
                 executeOperaInstruction(operaCommandInput.getText().toString()));
         saveRelay.setOnClickListener(v -> saveRelaySettings());
