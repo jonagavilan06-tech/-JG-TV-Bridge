@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: JG TV Bridge Relay
-  version: 0.1.0
-  description: API autenticada para consultar el estado del teléfono puente y enviar solicitudes permitidas a la TV vinculada.
+  version: 0.2.0
+  description: API autenticada de JG TV Bridge. Permite comprobar el relay y solicitar el estado de la TV vinculada. No ejecuta acciones destructivas.
 servers:
-  - url: https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+  - url: https://jg-tv-bridge.jonagavil06.workers.dev
 components:
   securitySchemes:
     BearerAuth:
@@ -26,6 +26,7 @@ components:
           enum: [tv_status]
         parameters:
           type: object
+          additionalProperties: false
       required: [action]
     TvStatusResponse:
       type: object
@@ -35,6 +36,8 @@ components:
         result:
           type: object
           additionalProperties: true
+        error:
+          type: string
       required: [ok]
 security:
   - BearerAuth: []
@@ -42,20 +45,21 @@ paths:
   /v1/status:
     get:
       operationId: getBridgeConnectionStatus
-      summary: Comprobar si el móvil está conectado al relay
+      summary: Comprobar si el celular está conectado al relay
       responses:
         "200":
-          description: Estado del canal persistente
+          description: Estado del canal WebSocket persistente
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelayStatus"
         "401":
-          description: Token inválido
+          description: Token de API inválido
   /v1/command:
     post:
-      operationId: sendTvStatusRequest
-      summary: Consultar el estado de la TV vinculada
+      operationId: requestTvStatus
+      summary: Consultar el estado real de la TV vinculada
+      description: Envía una solicitud de solo lectura al celular y al agente de TV. No modifica ajustes ni ejecuta acciones.
       requestBody:
         required: true
         content:
@@ -64,14 +68,16 @@ paths:
               $ref: "#/components/schemas/TvStatusRequest"
       responses:
         "200":
-          description: Resultado devuelto por la TV
+          description: Resultado recibido desde el agente del televisor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TvStatusResponse"
         "401":
-          description: Token inválido
+          description: Token de API inválido
+        "502":
+          description: El celular no pudo consultar la TV
         "503":
-          description: Móvil desconectado
+          description: Celular desconectado del relay
         "504":
-          description: Tiempo de espera agotado
+          description: La TV no respondió dentro del tiempo permitido
