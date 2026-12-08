@@ -1,1 +1,2 @@
-<resources><string name="app_name">JG TV Bridge Agent</string></resources>
+<resources><string name="app_name">JG TV Bridge Agent</string>    <string name="remote_accessibility_description">Permite mover el puntero y ejecutar toques en la televisión desde JG TV Bridge.</string>
+</resources>
