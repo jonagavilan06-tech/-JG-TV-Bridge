@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.os.Build;
 import androidx.core.content.ContextCompat;
+import androidx.core.app.ActivityCompat;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -25,6 +27,7 @@ public class MainActivity extends Activity {
     private TextView updateInfo;
     private Button updateButton;
     private String updateApkUrl;
+    private static final int CAMERA_PERMISSION_REQUEST = 741;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -301,12 +304,41 @@ public class MainActivity extends Activity {
     }
 
     private void scanQr() {
-        IntentIntegrator i = new IntentIntegrator(this);
-        i.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-        i.setPrompt("Escanea el QR que aparece en tu televisor");
-        i.setBeepEnabled(false);
-        i.setOrientationLocked(true);
-        i.initiateScan();
+        if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.CAMERA},
+                    CAMERA_PERMISSION_REQUEST);
+            return;
+        }
+        launchQrScanner();
+    }
+
+    private void launchQrScanner() {
+        try {
+            IntentIntegrator i = new IntentIntegrator(this);
+            i.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
+            i.setPrompt("Escanea el QR que aparece en tu televisor");
+            i.setBeepEnabled(false);
+            i.setOrientationLocked(false);
+            i.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
+            i.initiateScan();
+        } catch (Exception e) {
+            status.setText("No se pudo abrir el lector QR: " + e.getMessage());
+            android.util.Log.e("JGTVBridge", "Error al iniciar lector QR", e);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == CAMERA_PERMISSION_REQUEST) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchQrScanner();
+            } else {
+                status.setText("Permiso de cámara denegado. Autoriza la cámara para escanear el QR.");
+            }
+        }
     }
 
     @Override protected void onActivityResult(int r, int c, Intent d) {
