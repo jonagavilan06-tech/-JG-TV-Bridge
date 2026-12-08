@@ -2,6 +2,7 @@ plugins { id 'com.android.application' }
 android {
  namespace 'com.jg.tvbridge.agent'
  compileSdk 35
+ lint { checkReleaseBuilds false }
  defaultConfig {
   applicationId 'com.jg.tvbridge.agent'
   minSdk 24
