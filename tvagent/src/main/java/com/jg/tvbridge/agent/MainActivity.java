@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
   accessibilityTitle.setTextColor(Color.WHITE);
   accessibilityTitle.setTextSize(17);
   accessibilityTitle.setPadding(0,16,0,4);
-  accessibilityTitle.setText("PERMISO DEL PUNTERO");
+  accessibilityTitle.setText("PERMISO DEL PUNTERO FLOTANTE");
   root.addView(accessibilityTitle);
 
   accessibilityStatus=new TextView(this);
@@ -65,13 +65,13 @@ public class MainActivity extends Activity {
   TextView accessibilityHelp=new TextView(this);
   accessibilityHelp.setTextColor(0xFFB0BEC5);
   accessibilityHelp.setTextSize(13);
-  accessibilityHelp.setText("Para mostrar la flecha sobre otras aplicaciones, Android debe permitir activar el servicio de accesibilidad de JG TV Bridge Agent. La autorización se confirma manualmente en los ajustes del televisor.");
+  accessibilityHelp.setText("Para mostrar la flecha sobre otras aplicaciones, permite que JG TV Bridge Agent se muestre encima de otras aplicaciones. Los clics y gestos remotos siguen necesitando el servicio de Accesibilidad.");
   root.addView(accessibilityHelp);
 
   Button accessibility=new Button(this);
-  accessibility.setText("Solicitar activación del puntero");
+  accessibility.setText("Solicitar permiso para mostrar el puntero");
   root.addView(accessibility);
-  accessibility.setOnClickListener(v->openAccessibilitySettings());
+  accessibility.setOnClickListener(v->requestOverlayPermission());
 
   updateInfo=new TextView(this);
   updateInfo.setTextColor(Color.WHITE);
@@ -126,35 +126,63 @@ public class MainActivity extends Activity {
   newQr.setOnClickListener(v->generateQr());
   reconnect.setOnClickListener(v->requestReconnect());
   refreshRecent();
-  refreshAccessibilityStatus();
+  refreshPointerStatus();
   generateQr();
   TvAgentUpdater.check(this,updateInfo,updateButton);
  }
 
  @Override protected void onResume(){
   super.onResume();
-  refreshAccessibilityStatus();
+  refreshPointerStatus();
  }
 
- private void openAccessibilitySettings(){
+ private boolean hasOverlayPermission(){
+  if(android.os.Build.VERSION.SDK_INT<23)return true;
+  try{return Settings.canDrawOverlays(this);}
+  catch(Exception ignored){return false;}
+ }
+
+ private void requestOverlayPermission(){
+  if(hasOverlayPermission()){
+   startPointerOverlay();
+   refreshPointerStatus();
+   if(info!=null)info.setText("Permiso de superposición ya concedido. El puntero flotante está habilitado.");
+   return;
+  }
+
   try{
-   Intent intent=new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-   if(intent.resolveActivity(getPackageManager())!=null){
-    startActivity(intent);
-    return;
-   }
+   Intent intent=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+   intent.setData(android.net.Uri.parse("package:"+getPackageName()));
+   startActivity(intent);
+   if(info!=null)info.setText("Busca y autoriza “Mostrar sobre otras aplicaciones” para JG TV Bridge Agent. Al volver, la aplicación comprobará el permiso.");
+   return;
   }catch(Exception ignored){}
 
   try{
-   Intent fallback=new Intent(Settings.ACTION_SETTINGS);
-   if(fallback.resolveActivity(getPackageManager())!=null){
-    startActivity(fallback);
-    if(info!=null)info.setText("Este televisor no ofrece una pantalla de accesibilidad directamente. Revisa en Ajustes si existe la opción Accesibilidad. Si no aparece, el firmware puede no incluir el menú necesario para activar el puntero.");
-    return;
-   }
-  }catch(Exception ignored){}
+   Intent fallback=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+   startActivity(fallback);
+   if(info!=null)info.setText("El televisor abrió la configuración general de superposición. Si no aparece una autorización para JG TV Bridge Agent, el firmware puede bloquear este permiso.");
+  }catch(Exception ignored){
+   if(info!=null)info.setText("Este televisor no permite abrir la pantalla de autorización de superposición. No se puede conceder el permiso desde la aplicación.");
+  }
+ }
 
-  if(info!=null)info.setText("No se pudieron abrir los ajustes del televisor. El permiso debe activarse manualmente desde Android; la aplicación no puede concedérselo por sí sola.");
+ private void startPointerOverlay(){
+  if(!hasOverlayPermission())return;
+  try{startService(new Intent(this,PointerOverlayService.class));}
+  catch(Exception ignored){}
+ }
+
+ private void refreshPointerStatus(){
+  if(accessibilityStatus==null)return;
+  if(hasOverlayPermission()){
+   startPointerOverlay();
+   accessibilityStatus.setTextColor(0xFF80E0A0);
+   accessibilityStatus.setText("Superposición: AUTORIZADA. La flecha puede mostrarse sobre otras aplicaciones. Clics y gestos: requieren Accesibilidad.");
+  }else{
+   accessibilityStatus.setTextColor(0xFFFFD180);
+   accessibilityStatus.setText("Superposición: NO AUTORIZADA. Pulsa el botón para solicitar el permiso del puntero flotante.");
+  }
  }
 
  private boolean isPointerAccessibilityEnabled(){
@@ -170,17 +198,6 @@ public class MainActivity extends Activity {
    }
   }catch(Exception ignored){}
   return false;
- }
-
- private void refreshAccessibilityStatus(){
-  if(accessibilityStatus==null)return;
-  if(isPointerAccessibilityEnabled()){
-   accessibilityStatus.setTextColor(0xFF80E0A0);
-   accessibilityStatus.setText("Estado: ACTIVADO. El servicio de accesibilidad del puntero está habilitado.");
-  }else{
-   accessibilityStatus.setTextColor(0xFFFFD180);
-   accessibilityStatus.setText("Estado: NO ACTIVADO. Pulsa el botón y busca “JG TV Bridge Agent” en Accesibilidad. Si esa sección no existe en el televisor, este firmware podría no permitir activar el puntero mediante este método.");
-  }
  }
 
  private String getInstalledVersion(){
