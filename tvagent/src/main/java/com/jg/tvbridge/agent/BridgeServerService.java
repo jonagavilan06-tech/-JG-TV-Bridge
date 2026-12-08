@@ -24,6 +24,7 @@ import java.security.SecureRandom;
 import java.util.Locale;
 
 import org.json.JSONObject;
+import rikka.shizuku.Shizuku;
 
 public class BridgeServerService extends Service {
     private volatile boolean running;
@@ -198,6 +199,46 @@ public class BridgeServerService extends Service {
             boolean sent = RemoteAccessibilityService.ok();
             return sent ? new JSONObject().put("ok", true).put("result", "ok_tap_sent")
                     : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled_or_gesture_failed");
+        }
+
+        if ("pointer_hide".equals(action)) {
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().putBoolean("pointer_hidden", true).apply();
+            stopService(new Intent(this, PointerOverlayService.class));
+            RemoteAccessibilityService.setPointerVisible(false);
+            return new JSONObject().put("ok", true).put("result", "pointer_hidden");
+        }
+
+        if ("pointer_show".equals(action)) {
+            if (android.os.Build.VERSION.SDK_INT >= 23 && !android.provider.Settings.canDrawOverlays(this))
+                return new JSONObject().put("ok", false).put("error", "overlay_permission_missing_on_tv");
+            getSharedPreferences("bridge", MODE_PRIVATE).edit().putBoolean("pointer_hidden", false).apply();
+            RemoteAccessibilityService.setPointerVisible(true);
+            startService(new Intent(this, PointerOverlayService.class));
+            return new JSONObject().put("ok", true).put("result", "pointer_visible");
+        }
+
+        if ("mouse_select".equals(action)) {
+            int[] position = PointerOverlayService.getPointerPosition();
+            if (position == null)
+                return new JSONObject().put("ok", false).put("error", "pointer_not_visible");
+            if (!Shizuku.pingBinder())
+                return new JSONObject().put("ok", false).put("error", "shizuku_not_running_on_tv");
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED)
+                return new JSONObject().put("ok", false).put("error", "shizuku_permission_not_granted_on_tv");
+            try {
+                java.lang.reflect.Method method = Shizuku.class.getDeclaredMethod(
+                        "newProcess", String[].class, String[].class, String.class);
+                method.setAccessible(true);
+                Process process = (Process) method.invoke(null,
+                        new String[]{"/system/bin/input", "tap", String.valueOf(position[0]), String.valueOf(position[1])},
+                        null, null);
+                int exitCode = process.waitFor();
+                return exitCode == 0
+                        ? new JSONObject().put("ok", true).put("result", "pointer_selected")
+                        : new JSONObject().put("ok", false).put("error", "shizuku_tap_failed_" + exitCode);
+            } catch (Exception error) {
+                return new JSONObject().put("ok", false).put("error", "shizuku_tap_error: " + error.getMessage());
+            }
         }
 
         if ("mouse_move".equals(action)) {
