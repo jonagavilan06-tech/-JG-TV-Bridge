@@ -53,8 +53,23 @@ export default {
       } catch {
         return json({ error: "invalid_json" }, 400);
       }
-      if (body.action !== "tv_status") {
-        return json({ error: "unsupported_action", allowed_actions: ["tv_status"] }, 400);
+      const allowedActions = ["tv_status", "volume_get", "volume_up", "volume_down", "volume_set", "open_app"];
+      if (!body.action || !allowedActions.includes(body.action)) {
+        return json({ error: "unsupported_action", allowed_actions: allowedActions }, 400);
+      }
+      const parameters = body.parameters || {};
+      if (body.action === "volume_set") {
+        const value = parameters.value;
+        if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 100) {
+          return json({ error: "invalid_volume", message: "value must be an integer from 0 to 100" }, 400);
+        }
+      }
+      if (body.action === "open_app") {
+        const app = parameters.app;
+        const allowedApps = ["youtube", "youtube_mobile", "netflix", "prime_video", "disney_plus"];
+        if (typeof app !== "string" || !allowedApps.includes(app)) {
+          return json({ error: "app_not_allowed", allowed_apps: allowedApps }, 400);
+        }
       }
       const id = env.RELAY_HUB.idFromName("primary-tv");
       return env.RELAY_HUB.get(id).fetch("https://relay.internal/dispatch", {
