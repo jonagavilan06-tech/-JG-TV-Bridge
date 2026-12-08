@@ -90,8 +90,7 @@ public final class ScreenExplorer {
             JSONObject map = scan(xml);
             remember(context, pkg, xml, map.optJSONArray("controls"));
             boolean queryVisible = norm(xml).contains(norm(query));
-            if (!queryVisible)
-                return fail("youtube_search_not_confirmed", "YouTube se abrió mediante su enlace de búsqueda, pero la consulta no aparece en la interfaz inspeccionable.");
+            if (!queryVisible) return null; // Intentar el buscador visible si el deep link no expone la consulta.
             return new JSONObject().put("ok", true).put("result", new JSONObject()
                     .put("app", app).put("package", pkg).put("action", "search")
                     .put("query", query).put("method", "youtube_deep_link")
@@ -491,7 +490,7 @@ public final class ScreenExplorer {
     private static void typeText(String value) throws Exception {
         // input text acepta espacios como %s. Escapar el porcentaje evita que
         // el propio intérprete de Android lo convierta en una secuencia especial.
-        String encoded = value.replace("%", "%25").replace(" ", "%s");
+        String encoded = value.replace(" ", "%s");
         run(new String[]{"/system/bin/input", "text", encoded});
     }
 
