@@ -1,4 +1,5 @@
 package com.jg.tvbridge.agent;
+// Release rebuild for JG TV Bridge pointer accessibility and app icons.
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
