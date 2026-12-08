@@ -159,8 +159,25 @@ public class MainActivity extends Activity {
   foot.setText("Servidor local en puerto 8765. Se inicia al encender la TV. Ambos equipos deben usar la misma Wi-Fi.");
   root.addView(foot);
 
+  // Coloca la información de conexión y el QR inmediatamente debajo del título.
+  // Así el código queda visible sin tener que recorrer todos los controles.
+  root.removeView(info);
+  root.removeView(qr);
+  root.removeView(newQr);
+  root.addView(info,2);
+  root.addView(qr,3);
+  root.addView(newQr,4);
+
   NeonUi.apply(root);
-  setContentView(root);
+  ScrollView scroll=new ScrollView(this);
+  scroll.setFillViewport(true);
+  scroll.setSmoothScrollingEnabled(true);
+  scroll.setVerticalScrollBarEnabled(true);
+  scroll.addView(root,new ScrollView.LayoutParams(
+    ScrollView.LayoutParams.MATCH_PARENT,
+    ScrollView.LayoutParams.WRAP_CONTENT
+  ));
+  setContentView(scroll);
   newQr.setOnClickListener(v->generateQr());
   reconnect.setOnClickListener(v->requestReconnect());
   refreshRecent();
