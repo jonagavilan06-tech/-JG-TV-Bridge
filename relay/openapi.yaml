@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: JG TV Bridge Relay
-  version: 0.2.0
-  description: API autenticada de JG TV Bridge. Permite comprobar el relay y solicitar el estado de la TV vinculada. No ejecuta acciones destructivas.
+  title: JG TV Bridge
+  version: 0.3.0
+  description: API segura para que ChatGPT consulte y controle el televisor Android vinculado mediante el relay JG TV Bridge y el celular emparejado.
 servers:
   - url: https://jg-tv-bridge.jonagavil06.workers.dev
 components:
@@ -17,67 +17,138 @@ components:
       properties:
         connected:
           type: boolean
+          description: Indica si el celular mantiene abierto el WebSocket con el relay. No garantiza por sí solo que la TV responda.
       required: [connected]
-    TvStatusRequest:
-      type: object
-      properties:
-        action:
-          type: string
-          enum: [tv_status]
-        parameters:
-          type: object
-          additionalProperties: false
-      required: [action]
-    TvStatusResponse:
+    CommandResponse:
       type: object
       properties:
         ok:
           type: boolean
         result:
-          type: object
-          additionalProperties: true
+          description: Resultado devuelto por el agente de la TV.
+          oneOf:
+            - type: object
+              additionalProperties: true
+            - type: "null"
         error:
           type: string
       required: [ok]
+    TvCommand:
+      oneOf:
+        - type: object
+          properties:
+            action:
+              const: tv_status
+            parameters:
+              type: object
+              additionalProperties: false
+          required: [action]
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              const: volume_get
+            parameters:
+              type: object
+              additionalProperties: false
+          required: [action]
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              enum: [volume_up, volume_down]
+            parameters:
+              type: object
+              additionalProperties: false
+          required: [action]
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              const: volume_set
+            parameters:
+              type: object
+              properties:
+                value:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  description: Nivel solicitado en porcentaje, de 0 a 100.
+              required: [value]
+              additionalProperties: false
+          required: [action, parameters]
+          additionalProperties: false
+        - type: object
+          properties:
+            action:
+              const: open_app
+            parameters:
+              type: object
+              properties:
+                app:
+                  type: string
+                  enum: [youtube, youtube_mobile, netflix, prime_video, disney_plus]
+                  description: Identificador de la aplicación que se desea abrir. La aplicación debe estar instalada en la TV.
+              required: [app]
+              additionalProperties: false
+          required: [action, parameters]
+          additionalProperties: false
 security:
   - BearerAuth: []
 paths:
+  /health:
+    get:
+      operationId: checkRelayHealth
+      summary: Comprobar que el servidor JG TV Bridge está funcionando
+      security: []
+      responses:
+        "200":
+          description: Relay disponible
   /v1/status:
     get:
       operationId: getBridgeConnectionStatus
       summary: Comprobar si el celular está conectado al relay
+      description: Informa el estado del WebSocket del celular. Para confirmar que la TV responde, ejecutar tv_status.
       responses:
         "200":
-          description: Estado del canal WebSocket persistente
+          description: Estado del canal del celular
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelayStatus"
         "401":
-          description: Token de API inválido
+          description: Clave de API inválida
   /v1/command:
     post:
-      operationId: requestTvStatus
-      summary: Consultar el estado real de la TV vinculada
-      description: Envía una solicitud de solo lectura al celular y al agente de TV. No modifica ajustes ni ejecuta acciones.
+      operationId: sendTvCommand
+      summary: Enviar una orden al televisor vinculado
+      description: >
+        Envía una orden permitida a través del celular conectado. Usa tv_status
+        para consultar el dispositivo, volume_get para leer el volumen,
+        volume_up o volume_down para ajustarlo, volume_set para solicitar un
+        porcentaje, y open_app para abrir una aplicación instalada. El resultado
+        indica si el agente aceptó y ejecutó la orden; las capacidades del
+        firmware Android pueden limitar algunas acciones.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TvStatusRequest"
+              $ref: "#/components/schemas/TvCommand"
       responses:
         "200":
-          description: Resultado recibido desde el agente del televisor
+          description: Orden ejecutada y respuesta recibida del agente
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/TvStatusResponse"
+                $ref: "#/components/schemas/CommandResponse"
+        "400":
+          description: Acción, aplicación o parámetros no permitidos
         "401":
-          description: Token de API inválido
+          description: Clave de API inválida
         "502":
-          description: El celular no pudo consultar la TV
+          description: El celular no pudo comunicarse con la TV o la orden falló
         "503":
           description: Celular desconectado del relay
         "504":
-          description: La TV no respondió dentro del tiempo permitido
+          description: Tiempo de espera agotado esperando la respuesta del dispositivo
