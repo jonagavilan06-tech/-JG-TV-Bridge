@@ -82,6 +82,7 @@ public final class NeonUi {
 
     private static String iconFor(String s) {
         String v = s.toLowerCase(java.util.Locale.ROOT);
+        if (v.contains("control remoto") || v.contains("remote")) return "remote";
         if (v.contains("qr") || v.contains("vincul")) return "qr";
         if (v.contains("conectar") || v.contains("relay") || v.contains("chatgpt")) return "signal";
         if (v.contains("volumen")) return "volume";
@@ -146,6 +147,8 @@ public final class NeonUi {
                 case "settings":
                     canvas.drawCircle(12,12,4,p); canvas.drawCircle(12,12,8,p);
                     for(int i=0;i<8;i++){ double a=i*Math.PI/4; float x=(float)(12+9*Math.cos(a)), y=(float)(12+9*Math.sin(a)); path.moveTo((float)(12+7*Math.cos(a)),(float)(12+7*Math.sin(a))); path.lineTo(x,y); } break;
+                case "remote":
+                    canvas.drawRoundRect(7,2,17,22,3,3,p); path.moveTo(10,6); path.lineTo(14,6); path.moveTo(10,10); path.lineTo(14,10); path.moveTo(10,14); path.lineTo(14,14); path.moveTo(10,18); path.lineTo(14,18); break;
                 case "qr":
                     canvas.drawRect(3,3,9,9,p); canvas.drawRect(15,3,21,9,p); canvas.drawRect(3,15,9,21,p);
                     path.moveTo(15,15); path.lineTo(18,15); path.lineTo(18,18); path.lineTo(21,18); path.lineTo(21,21); path.moveTo(14,21); path.lineTo(14,18); break;
