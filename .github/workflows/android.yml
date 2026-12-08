@@ -1,4 +1,5 @@
 name: Android Build
+# Build current mobile controller and TV agent APKs on every main push.
 on:
   push:
     branches: [ "main" ]
