@@ -144,6 +144,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     current = "0.0.0";
                 }
+                final String installedVersion = current;
                 String apkUrl = null;
                 org.json.JSONArray assets = release.optJSONArray("assets");
                 if (assets != null) {
@@ -160,7 +161,7 @@ public class MainActivity extends Activity {
                     final String downloadUrl = apkUrl;
                     runOnUiThread(() -> {
                         updateApkUrl = downloadUrl;
-                        updateInfo.setText("Nueva versión disponible: " + version + "\nVersión instalada: " + current);
+                        updateInfo.setText("Nueva versión disponible: " + version + "\nVersión instalada: " + installedVersion);
                         updateInfo.setVisibility(ViewGroup.VISIBLE);
                         updateButton.setVisibility(ViewGroup.VISIBLE);
                     });
