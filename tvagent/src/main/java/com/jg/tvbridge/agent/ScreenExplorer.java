@@ -208,6 +208,22 @@ public final class ScreenExplorer {
         int explored = 1;
         String lastFingerprint = fingerprint(xml);
         for (int step = 0; step < MAX_NAVIGATION_STEPS; step++) {
+            // Intentar primero la acción semántica sobre el nodo accesible, no solo coordenadas.
+            if (RemoteAccessibilityService.clickText(target)) {
+                String accessibleNext = waitForScreenChange(pkg, xml, 5000L);
+                if (accessibleNext != null) {
+                    JSONObject accessibleMap = scan(accessibleNext);
+                    remember(context, pkg, accessibleNext, accessibleMap.optJSONArray("controls"));
+                    if (screenMentionsTarget(accessibleNext, target)) {
+                        return new JSONObject().put("ok", true).put("result", new JSONObject()
+                                .put("app", app).put("package", pkg).put("target", target)
+                                .put("screensExplored", explored).put("verified", true)
+                                .put("method", "accessibility_node_action")
+                                .put("message", "Se abrió «" + target + "» mediante el control de accesibilidad y se verificó la pantalla."));
+                    }
+                    xml = accessibleNext;
+                }
+            }
             Node match = bestMatch(xml, target);
             if (match != null) {
                 tap(match);
