@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private Button updateButton;
     private String updateApkUrl;
     private static final int CAMERA_PERMISSION_REQUEST = 741;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 742;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -108,6 +109,7 @@ public class MainActivity extends Activity {
         root.addView(status);
 
         setContentView(root);
+        requestNotificationPermission();
         scan.setOnClickListener(v -> scanQr());
         reconnect.setOnClickListener(v -> reconnectSaved());
         saveRelay.setOnClickListener(v -> saveRelaySettings());
@@ -254,6 +256,16 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(
+                    new String[]{"android.permission.POST_NOTIFICATIONS"},
+                    NOTIFICATION_PERMISSION_REQUEST);
+        }
+    }
+
     private void startBridgeService() {
         try {
             Intent service = new Intent(this, ReconnectService.class);
@@ -337,6 +349,14 @@ public class MainActivity extends Activity {
                 launchQrScanner();
             } else {
                 status.setText("Permiso de cámara denegado. Autoriza la cámara para escanear el QR.");
+            }
+        }
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                if (hasPairing()) startBridgeService();
+                if (status != null) status.setText("Notificaciones activadas.");
+            } else if (status != null) {
+                status.setText("Las notificaciones están desactivadas. Actívalas en Ajustes > Aplicaciones > JG TV Bridge > Notificaciones.");
             }
         }
     }
