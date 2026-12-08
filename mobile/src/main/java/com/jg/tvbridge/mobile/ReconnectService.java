@@ -58,15 +58,21 @@ public class ReconnectService extends Service {
         String token = p.getString("relay_token", "").trim();
         if (base.isEmpty() || token.isEmpty()) return;
 
-        HttpUrl parsed = HttpUrl.parse(base);
-        if (parsed == null || !"wss".equals(parsed.scheme())) {
+        if (!base.regionMatches(true, 0, "wss://", 0, 6)) {
             update("Dirección del relay inválida. Debe usar wss://");
             return;
         }
 
-        HttpUrl wsUrl = parsed.newBuilder().build();
-        Request request = new Request.Builder().url(wsUrl)
-                .header("Authorization", "Bearer " + token).build();
+        // Request.Builder.url(String) in OkHttp 4 converts wss:// to https://
+        // for the WebSocket handshake. HttpUrl.parse() rejects the wss scheme.
+        Request request;
+        try {
+            request = new Request.Builder().url(base)
+                    .header("Authorization", "Bearer " + token).build();
+        } catch (IllegalArgumentException e) {
+            update("Dirección del relay inválida. Revisa la URL guardada.");
+            return;
+        }
         relayConnecting = true;
         update("Conectando con el relay seguro…");
 
