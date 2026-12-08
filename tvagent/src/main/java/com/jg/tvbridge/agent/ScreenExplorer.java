@@ -161,19 +161,24 @@ public final class ScreenExplorer {
         // Primera vía: acción nativa de accesibilidad sobre el campo real.
         // Segunda vía: eventos de teclado de Android enviados por Shizuku.
         boolean entered = RemoteAccessibilityService.setTextInFocusedField(query);
+        String inputDiagnostic = RemoteAccessibilityService.getInputDiagnostic();
         if (!entered) {
-            String focused = dump();
-            if (focused == null)
-                return fail("search_field_focus_unverified", "Se pulsó el campo, pero no se pudo inspeccionar el foco de entrada.");
+            if (inputDiagnostic != null && inputDiagnostic.contains("Foco: false")) {
+                return fail("search_field_focus_failed", "El campo de búsqueda no recibió el foco. " + inputDiagnostic
+                        + ". No se enviará texto a una ventana que no está enfocada.");
+            }
+            // Fallback de Shizuku solo después de confirmar que el campo sí tiene el foco.
             key("KEYCODE_CTRL_A");
             key("67"); // KEYCODE_DEL
             typeText(query);
+            Thread.sleep(500L);
         }
-        Thread.sleep(650L);
+        Thread.sleep(350L);
 
         String typed = dump();
         if (typed == null || !norm(typed).contains(norm(query)))
-            return fail("search_text_not_entered", "El campo no muestra la consulta solicitada. No se enviará Enter para evitar una búsqueda vacía.");
+            return fail("search_text_not_entered", "El campo no muestra la consulta solicitada. " + String.valueOf(inputDiagnostic)
+                    + ". No se enviará Enter para evitar una búsqueda vacía.");
 
         // Enviar la búsqueda. Si la app ofrece un botón explícito Buscar/Go, se usa
         // cuando Enter no cambia la pantalla.
