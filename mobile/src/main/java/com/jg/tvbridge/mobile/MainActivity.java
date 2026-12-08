@@ -499,7 +499,7 @@ public class MainActivity extends Activity {
                 connection.setRequestMethod("POST");
                 connection.setDoOutput(true);
                 connection.setConnectTimeout(5000);
-                connection.setReadTimeout(30000);
+                connection.setReadTimeout(90000);
                 connection.setRequestProperty("X-JG-Token", token);
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 JSONObject body = new JSONObject()
