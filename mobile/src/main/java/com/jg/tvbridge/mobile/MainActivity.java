@@ -158,7 +158,11 @@ public class MainActivity extends Activity {
         root.addView(copyDiagnostic);
         copyDiagnostic.setOnClickListener(v -> copyRelayDiagnostic());
 
-        setContentView(root);
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.setFillViewport(true);
+        scrollView.setBackgroundColor(Color.rgb(15, 23, 42));
+        scrollView.addView(root);
+        setContentView(scrollView);
         requestNotificationPermission();
         scan.setOnClickListener(v -> scanQr());
         reconnect.setOnClickListener(v -> reconnectSaved());
