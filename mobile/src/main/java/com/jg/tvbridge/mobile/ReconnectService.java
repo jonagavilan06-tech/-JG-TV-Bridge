@@ -44,6 +44,9 @@ public class ReconnectService extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
+        // The service may already be running when the user saves relay settings.
+        // Re-read the saved URL/token and start the WebSocket connection on every start request.
+        connectRelayIfConfigured();
         return START_STICKY;
     }
 
