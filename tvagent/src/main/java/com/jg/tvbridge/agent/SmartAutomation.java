@@ -150,6 +150,11 @@ public final class SmartAutomation {
     private static String findPackage(Context context, String requested, String fullInstruction) {
         PackageManager manager = context.getPackageManager();
         String wanted = normalize(requested);
+        String customPackage = CustomAppNames.packageForName(requested);
+        if (customPackage != null) {
+            try { manager.getApplicationInfo(customPackage, 0); return customPackage; }
+            catch (Exception ignored) { return null; }
+        }
         String exact = null;
         String best = null;
         int bestScore = 0;
