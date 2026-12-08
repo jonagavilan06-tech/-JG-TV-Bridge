@@ -41,6 +41,13 @@ public class RemoteAccessibilityService extends AccessibilityService {
         catch (Exception ignored) { pointerView = null; }
     }
 
+    public static void setPointerVisible(boolean visible) {
+        RemoteAccessibilityService service = instance;
+        if (service != null && service.pointerView != null) {
+            service.pointerView.setAlpha(visible ? 1f : 0f);
+        }
+    }
+
     public static boolean movePointer(float x, float y) {
         RemoteAccessibilityService s = instance;
         if (s == null) return false;
