@@ -20,6 +20,7 @@ import java.net.URL;
 public final class TvAgentUpdater {
     private static final String API = "https://api.github.com/repos/jonagavilan06-tech/-JG-TV-Bridge/releases?per_page=100";
     private static final String PREFIX = "tvagent-v";
+    private static final String DOWNLOAD_PROXY = "https://jg-tv-bridge.jonagavilan06.workers.dev/updates/tvagent/v";
     private TvAgentUpdater() {}
 
     public static void check(Activity activity, TextView info, Button button) {
@@ -67,7 +68,7 @@ public final class TvAgentUpdater {
                     }
                 }
                 final String foundVersion = bestVersion;
-                final String foundUrl = apkUrl;
+                final String foundUrl = bestVersion == null ? null : DOWNLOAD_PROXY + bestVersion + ".apk";
                 activity.runOnUiThread(() -> {
                     if (foundVersion == null) {
                         info.setText("El agente está actualizado. Versión instalada: " + current);
@@ -104,7 +105,7 @@ public final class TvAgentUpdater {
             HttpURLConnection connection = null;
             try {
                 URL url = new URL(downloadUrl);
-                if (!"https".equals(url.getProtocol()) || !"github.com".equalsIgnoreCase(url.getHost()))
+                if (!"https".equals(url.getProtocol()) || !"jg-tv-bridge.jonagavilan06.workers.dev".equalsIgnoreCase(url.getHost()))
                     throw new Exception("La dirección de descarga no es válida.");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setConnectTimeout(15000);
@@ -137,9 +138,13 @@ public final class TvAgentUpdater {
                         activity.getPackageName() + ".fileprovider", apk);
                 Intent install = new Intent(Intent.ACTION_VIEW);
                 install.setDataAndType(uri, "application/vnd.android.package-archive");
+                install.setPackage("com.apkmirror.helper.prod");
                 install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (install.resolveActivity(activity.getPackageManager()) == null) {
+                    throw new Exception("APKMirror Installer no reconoce el archivo APK. Comprueba que esté instalado.");
+                }
                 activity.runOnUiThread(() -> {
-                    info.setText("Descarga terminada. Confirma la instalación en el instalador de Android.");
+                    info.setText("Descarga terminada. Confirma la instalación en APKMirror Installer.");
                     button.setEnabled(true);
                     button.setText("Buscar actualización");
                     button.setOnClickListener(v -> check(activity, info, button));
