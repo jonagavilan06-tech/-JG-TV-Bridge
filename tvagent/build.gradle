@@ -1,3 +1,4 @@
+// Release rebuild: TV pointer accessibility and app icons
 plugins { id 'com.android.application' }
 android {
  namespace 'com.jg.tvbridge.agent'
