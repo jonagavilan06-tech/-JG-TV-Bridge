@@ -40,7 +40,8 @@ public class BridgeServerService extends Service {
     }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
-        if (android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)) {
+        if (!getSharedPreferences("bridge", MODE_PRIVATE).getBoolean("pointer_hidden", false)
+                && (android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this))) {
             try { startService(new Intent(this, PointerOverlayService.class)); }
             catch (Exception ignored) { }
         }
@@ -202,6 +203,8 @@ public class BridgeServerService extends Service {
         if ("mouse_move".equals(action)) {
             float x = (float) params.optDouble("x", 0.5);
             float y = (float) params.optDouble("y", 0.5);
+            if (getSharedPreferences("bridge", MODE_PRIVATE).getBoolean("pointer_hidden", false))
+                return new JSONObject().put("ok", true).put("result", "pointer_hidden");
             boolean moved = PointerOverlayService.movePointer(x, y);
             if (!moved) moved = RemoteAccessibilityService.movePointer(x, y);
             return moved ? new JSONObject().put("ok", true).put("result", "pointer_moved")
