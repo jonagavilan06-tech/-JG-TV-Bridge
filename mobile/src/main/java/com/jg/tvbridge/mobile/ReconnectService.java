@@ -3,6 +3,7 @@ package com.jg.tvbridge.mobile;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.content.pm.ServiceInfo;
 import org.json.JSONObject;
 import okhttp3.*;
 import java.io.*;
@@ -21,7 +22,12 @@ public class ReconnectService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         createChannel();
-        startForeground(7, notification("Esperando la TV vinculada"));
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(7, notification("Esperando la TV vinculada"),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        } else {
+            startForeground(7, notification("Esperando la TV vinculada"));
+        }
         active = true;
 
         relayClient = new OkHttpClient.Builder()
