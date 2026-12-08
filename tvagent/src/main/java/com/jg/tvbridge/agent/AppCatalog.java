@@ -29,7 +29,8 @@ public final class AppCatalog {
             try {
                 PackageInfo packageInfo = manager.getPackageInfo(info.packageName, 0);
                 JSONObject item = new JSONObject()
-                        .put("name", manager.getApplicationLabel(info).toString())
+                        .put("name", CustomAppNames.displayName(info.packageName, manager.getApplicationLabel(info).toString()))
+                        .put("originalName", manager.getApplicationLabel(info).toString())
                         .put("package", info.packageName)
                         .put("version", packageInfo.versionName == null ? "" : packageInfo.versionName)
                         .put("versionCode", packageInfo.versionCode)
