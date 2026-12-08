@@ -84,7 +84,7 @@ public final class ScreenExplorer {
         Thread.sleep(250);
         run(new String[]{"/system/bin/input", "keyevent", "KEYCODE_CTRL_A"});
         String encoded = query.replace("%", "%25").replace(" ", "%s")
-                .replace("&", "\\&").replace("<", "\\<").replace(">", "\\>");
+                ;
         run(new String[]{"/system/bin/input", "text", encoded});
         Thread.sleep(300);
         run(new String[]{"/system/bin/input", "keyevent", "66"});
@@ -235,16 +235,16 @@ public final class ScreenExplorer {
     }
 
     private static String extractApp(String command) {
-        String n = norm(command); int at=n.indexOf("abre "); int off=5;
+        String n = command.toLowerCase(Locale.ROOT); int at=n.indexOf("abre "); int off=5;
         if(at<0){at=n.indexOf("abrir ");off=6;} if(at<0)return "";
         int end=command.length();
         String[] stops={" y busca "," busca "," buscar "," y escribe "," escribe "," y entra "," entra en "," abre la carpeta "," ve a "," navega a "};
-        for(String stop:stops){int p=n.indexOf(norm(stop),at+off);if(p>=0&&p<end)end=p;}
+        for(String stop:stops){int p=n.indexOf(stop,at+off);if(p>=0&&p<end)end=p;}
         return command.substring(Math.min(at+off,command.length()),end).trim();
     }
     private static String after(String command,String[] markers) {
-        String n=norm(command); int at=-1,len=0;
-        for(String marker:markers){int p=n.indexOf(norm(marker));if(p>=0&&(at<0||p<at)){at=p;len=marker.length();}}
+        String n=command.toLowerCase(Locale.ROOT); int at=-1,len=0;
+        for(String marker:markers){int p=n.indexOf(marker.toLowerCase(Locale.ROOT));if(p>=0&&(at<0||p<at)){at=p;len=marker.length();}}
         if(at<0)return null;
         String value=command.substring(Math.min(at+len,command.length())).trim();
         return value.replaceAll("^[\\\"']+|[\\\"']+$","").trim();
