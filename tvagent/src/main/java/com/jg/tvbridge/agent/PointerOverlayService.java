@@ -30,6 +30,17 @@ public class PointerOverlayService extends Service {
         return service != null && service.pointerView != null;
     }
 
+    public static int[] getPointerPosition() {
+        PointerOverlayService service = instance;
+        if (service == null || service.pointerView == null) return null;
+        int width = service.pointerView.getWidth();
+        int height = service.pointerView.getHeight();
+        if (width <= 0 || height <= 0) return null;
+        int x = Math.max(0, Math.min(width - 1, Math.round(service.pointerX * (width - 1))));
+        int y = Math.max(0, Math.min(height - 1, Math.round(service.pointerY * (height - 1))));
+        return new int[]{x, y};
+    }
+
     public static boolean movePointer(float x, float y) {
         PointerOverlayService service = instance;
         if (service == null || service.pointerView == null) return false;
