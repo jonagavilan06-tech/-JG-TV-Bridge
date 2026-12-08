@@ -341,11 +341,13 @@ public class BridgeServerService extends Service {
 
         for (android.content.pm.ApplicationInfo info : manager.getInstalledApplications(0)) {
             try {
-                String label = manager.getApplicationLabel(info).toString();
+                String originalLabel = manager.getApplicationLabel(info).toString();
+                String label = CustomAppNames.displayName(info.packageName, originalLabel);
                 Intent launch = manager.getLaunchIntentForPackage(info.packageName);
                 boolean system = (info.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
                 JSONObject item = new JSONObject()
                         .put("name", label)
+                        .put("originalName", originalLabel)
                         .put("package", info.packageName)
                         .put("type", system ? "system" : "user")
                         .put("enabled", info.enabled)
@@ -384,6 +386,11 @@ public class BridgeServerService extends Service {
 
     private String findInstalledPackage(String requested) {
         PackageManager manager = getPackageManager();
+        String customPackage = CustomAppNames.packageForName(requested);
+        if (customPackage != null) {
+            try { manager.getApplicationInfo(customPackage, 0); return customPackage; }
+            catch (Exception ignored) { return null; }
+        }
         String exactLabel = null;
         String partialLabel = null;
         int partialMatches = 0;
