@@ -14,7 +14,8 @@ import com.google.zxing.common.BitMatrix;
 import java.net.*;
 import java.util.*;
 public class MainActivity extends Activity {
- private TextView info,recent; private ImageView qr; private SharedPreferences prefs;
+ private TextView info,recent,updateInfo; private ImageView qr; private SharedPreferences prefs;
+ private Button updateButton;
  @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("bridge",MODE_PRIVATE);
  if(prefs.getString("auth_token",null)==null)prefs.edit().putString("auth_token",randomHex(32)).apply();
  if(prefs.getString("device_id",null)==null)prefs.edit().putString("device_id",UUID.randomUUID().toString()).apply();
@@ -22,6 +23,10 @@ public class MainActivity extends Activity {
  startService(new Intent(this,BridgeServerService.class));
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setGravity(Gravity.CENTER_HORIZONTAL);root.setPadding(28,22,28,22);root.setBackgroundColor(Color.rgb(12,18,32));
  TextView title=new TextView(this);title.setText("JG TV Bridge Agent");title.setTextSize(25);title.setTextColor(Color.WHITE);root.addView(title);
+ TextView version=new TextView(this);version.setTextColor(0xFFB0BEC5);version.setText("Versión instalada: "+getInstalledVersion());root.addView(version);
+ updateInfo=new TextView(this);updateInfo.setTextColor(Color.WHITE);updateInfo.setTextSize(15);updateInfo.setPadding(0,12,0,4);updateInfo.setText("Comprobando actualizaciones…");root.addView(updateInfo);
+ updateButton=new Button(this);updateButton.setText("Buscar actualización");root.addView(updateButton);
+ updateButton.setOnClickListener(v->TvAgentUpdater.check(this,updateInfo,updateButton));
  info=new TextView(this);info.setTextColor(Color.WHITE);info.setTextSize(16);info.setPadding(0,12,0,12);root.addView(info);
  qr=new ImageView(this);LinearLayout.LayoutParams qp=new LinearLayout.LayoutParams(420,420);qp.gravity=Gravity.CENTER;root.addView(qr,qp);
  Button newQr=new Button(this);newQr.setText("Generar QR de vinculación");root.addView(newQr);
@@ -29,7 +34,10 @@ public class MainActivity extends Activity {
  recent=new TextView(this);recent.setTextColor(Color.WHITE);recent.setTextSize(16);root.addView(recent);
  Button reconnect=new Button(this);reconnect.setText("Conectar dispositivo reciente");root.addView(reconnect);
  TextView foot=new TextView(this);foot.setTextColor(0xFFB0BEC5);foot.setText("Servidor local en puerto 8765. Se inicia al encender la TV. Ambos equipos deben usar la misma Wi-Fi.");root.addView(foot);
- setContentView(root);newQr.setOnClickListener(v->generateQr());reconnect.setOnClickListener(v->requestReconnect());refreshRecent();generateQr();}
+ setContentView(root);newQr.setOnClickListener(v->generateQr());reconnect.setOnClickListener(v->requestReconnect());refreshRecent();generateQr();
+ TvAgentUpdater.check(this,updateInfo,updateButton);
+ }
+ private String getInstalledVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "desconocida";}}
  private void generateQr(){String secret=randomHex(8);prefs.edit().putString("pair_secret",secret).apply();String ip=getIp();
  try{org.json.JSONObject j=new org.json.JSONObject().put("type","JGTVBRIDGE_PAIR").put("v",1).put("host",ip).put("port",8765).put("deviceId",prefs.getString("device_id","")).put("pairSecret",secret).put("deviceName",android.os.Build.MODEL);
  BitMatrix m=new MultiFormatWriter().encode(j.toString(),BarcodeFormat.QR_CODE,420,420);Bitmap b=Bitmap.createBitmap(420,420,Bitmap.Config.RGB_565);for(int x=0;x<420;x++)for(int y=0;y<420;y++)b.setPixel(x,y,m.get(x,y)?Color.BLACK:Color.WHITE);qr.setImageBitmap(b);
