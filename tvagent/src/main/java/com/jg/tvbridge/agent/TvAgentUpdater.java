@@ -52,7 +52,7 @@ public final class TvAgentUpdater {
                     if (compareVersions(version, current) <= 0) continue;
                     JSONArray assets = release.optJSONArray("assets");
                     if (assets == null) continue;
-                    String expected = "jg-tv-bridge-tvagent-" + version + ".apk";
+                    String expected = "jg-tv-bridge-tvagent-v" + version + ".apk";
                     for (int j = 0; j < assets.length(); j++) {
                         JSONObject asset = assets.getJSONObject(j);
                         if (expected.equals(asset.optString("name"))) {
