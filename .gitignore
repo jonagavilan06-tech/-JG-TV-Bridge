@@ -4,3 +4,7 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# Never commit the Android release signing key
+*.jks
+*.keystore
