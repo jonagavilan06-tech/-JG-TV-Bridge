@@ -27,7 +27,7 @@ export default {
     const url = new URL(request.url);
 
     // Proxy signed APK downloads through the Worker for older Android trust stores.
-    const updateMatch = url.pathname.match(/^\\/updates\\/tvagent\\/v(\\d+\\.\\d+\\.\\d+)\\.apk$/);
+    const updateMatch = url.pathname.match(/^\/updates\/tvagent\/v(\d+\.\d+\.\d+)\.apk$/);
     if (updateMatch && request.method === "GET") {
       const version = updateMatch[1];
       const upstream = await fetch(
