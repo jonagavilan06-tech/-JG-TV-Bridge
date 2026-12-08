@@ -7,6 +7,11 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.media.AudioManager;
 import android.os.IBinder;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import java.io.ByteArrayOutputStream;
+import android.util.Base64;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -123,7 +128,8 @@ public class BridgeServerService extends Service {
                         .put("device", android.os.Build.MODEL)
                         .put("capabilities", new org.json.JSONArray()
                                 .put("tv_status").put("volume_get").put("volume_set")
-                                .put("volume_up").put("volume_down").put("open_app").put("list_apps"));
+                                .put("volume_up").put("volume_down").put("open_app").put("list_apps")
+                                .put("remote_direction").put("remote_ok").put("mouse_move").put("mouse_click"));
             } else if ("POST /command HTTP/1.1".equals(first) && authenticated) {
                 try {
                     JSONObject input = new JSONObject(body);
@@ -173,6 +179,35 @@ public class BridgeServerService extends Service {
             int target = Math.round(max * (percent / 100f));
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0);
             return new JSONObject().put("ok", true).put("result", volumeInfo());
+        }
+
+        if ("remote_direction".equals(action)) {
+            String direction = params.optString("direction", "");
+            boolean sent = RemoteAccessibilityService.direction(direction);
+            return sent ? new JSONObject().put("ok", true).put("result", "direction_sent")
+                    : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled_or_gesture_failed");
+        }
+
+        if ("remote_ok".equals(action)) {
+            boolean sent = RemoteAccessibilityService.ok();
+            return sent ? new JSONObject().put("ok", true).put("result", "ok_tap_sent")
+                    : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled_or_gesture_failed");
+        }
+
+        if ("mouse_move".equals(action)) {
+            boolean moved = RemoteAccessibilityService.movePointer(
+                    (float) params.optDouble("x", 0.5),
+                    (float) params.optDouble("y", 0.5));
+            return moved ? new JSONObject().put("ok", true).put("result", "pointer_moved")
+                    : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled");
+        }
+
+        if ("mouse_click".equals(action)) {
+            boolean clicked = RemoteAccessibilityService.clickPointer(
+                    (float) params.optDouble("x", 0.5),
+                    (float) params.optDouble("y", 0.5));
+            return clicked ? new JSONObject().put("ok", true).put("result", "click_sent")
+                    : new JSONObject().put("ok", false).put("error", "accessibility_service_disabled_or_gesture_failed");
         }
 
         if ("open_opera".equals(action)) {
@@ -232,7 +267,8 @@ public class BridgeServerService extends Service {
                         .put("package", info.packageName)
                         .put("type", system ? "system" : "user")
                         .put("enabled", info.enabled)
-                        .put("launchable", launch != null);
+                        .put("launchable", launch != null)
+                        .put("icon", appIconBase64(info.packageName));
                 apps.add(item);
             } catch (Exception ignored) { }
         }
@@ -244,6 +280,24 @@ public class BridgeServerService extends Service {
 
         return new JSONObject().put("ok", true).put("result",
                 new JSONObject().put("count", apps.size()).put("apps", result));
+    }
+
+
+    private String appIconBase64(String packageName) {
+        try {
+            Drawable drawable = getPackageManager().getApplicationIcon(packageName);
+            Bitmap bitmap = Bitmap.createBitmap(72, 72, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, 72, 72);
+            drawable.draw(canvas);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+            byte[] bytes = output.toByteArray();
+            bitmap.recycle();
+            return Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private String findInstalledPackage(String requested) {
