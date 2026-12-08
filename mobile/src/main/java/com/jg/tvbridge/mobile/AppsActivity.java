@@ -54,6 +54,7 @@ public class AppsActivity extends Activity {
         root.addView(back);
         back.setOnClickListener(v -> finish());
 
+        NeonUi.apply(root);
         setContentView(root);
         loadApps();
     }
