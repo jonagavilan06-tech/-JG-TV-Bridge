@@ -123,7 +123,7 @@ public class BridgeServerService extends Service {
                         .put("device", android.os.Build.MODEL)
                         .put("capabilities", new org.json.JSONArray()
                                 .put("tv_status").put("volume_get").put("volume_set")
-                                .put("volume_up").put("volume_down").put("open_app"));
+                                .put("volume_up").put("volume_down").put("open_app").put("list_apps"));
             } else if ("POST /command HTTP/1.1".equals(first) && authenticated) {
                 try {
                     JSONObject input = new JSONObject(body);
@@ -179,23 +179,96 @@ public class BridgeServerService extends Service {
             return openOpera(params);
         }
 
+        if ("list_apps".equals(action)) {
+            return listInstalledApps();
+        }
+
         if ("open_app".equals(action)) {
-            String app = params.optString("app", "");
-            String packageName = allowedPackage(app);
-            if (packageName == null)
-                return new JSONObject().put("ok", false).put("error", "app_not_allowed");
+            String requested = params.optString("app", "").trim();
+            if (requested.isEmpty())
+                requested = params.optString("package", "").trim();
+            if (requested.isEmpty())
+                return new JSONObject().put("ok", false).put("error", "app_name_required");
+
             PackageManager manager = getPackageManager();
+            String packageName = findInstalledPackage(requested);
+            if (packageName == null) {
+                String alias = allowedPackage(requested.toLowerCase(Locale.US));
+                if (alias != null) packageName = alias;
+            }
+            if (packageName == null)
+                return new JSONObject().put("ok", false).put("error", "app_not_found")
+                        .put("requested", requested);
+
             Intent launch = manager.getLaunchIntentForPackage(packageName);
             if (launch == null)
-                return new JSONObject().put("ok", false).put("error", "app_not_installed")
-                        .put("app", app);
+                return new JSONObject().put("ok", false).put("error", "app_not_launchable")
+                        .put("requested", requested).put("package", packageName);
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(launch);
+            String label = packageName;
+            try {
+                android.content.pm.ApplicationInfo info = manager.getApplicationInfo(packageName, 0);
+                label = manager.getApplicationLabel(info).toString();
+            } catch (Exception ignored) { }
             return new JSONObject().put("ok", true).put("result",
-                    new JSONObject().put("opened", app).put("package", packageName));
+                    new JSONObject().put("opened", label).put("package", packageName));
         }
 
         return new JSONObject().put("ok", false).put("error", "unsupported_action");
+    }
+
+    private JSONObject listInstalledApps() throws Exception {
+        PackageManager manager = getPackageManager();
+        java.util.ArrayList<JSONObject> apps = new java.util.ArrayList<>();
+
+        for (android.content.pm.ApplicationInfo info : manager.getInstalledApplications(0)) {
+            try {
+                String label = manager.getApplicationLabel(info).toString();
+                Intent launch = manager.getLaunchIntentForPackage(info.packageName);
+                boolean system = (info.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                JSONObject item = new JSONObject()
+                        .put("name", label)
+                        .put("package", info.packageName)
+                        .put("type", system ? "system" : "user")
+                        .put("enabled", info.enabled)
+                        .put("launchable", launch != null);
+                apps.add(item);
+            } catch (Exception ignored) { }
+        }
+
+        java.util.Collections.sort(apps, (left, right) ->
+                left.optString("name", "").compareToIgnoreCase(right.optString("name", "")));
+        org.json.JSONArray result = new org.json.JSONArray();
+        for (JSONObject item : apps) result.put(item);
+
+        return new JSONObject().put("ok", true).put("result",
+                new JSONObject().put("count", apps.size()).put("apps", result));
+    }
+
+    private String findInstalledPackage(String requested) {
+        PackageManager manager = getPackageManager();
+        String exactLabel = null;
+        String partialLabel = null;
+        int partialMatches = 0;
+
+        for (android.content.pm.ApplicationInfo info : manager.getInstalledApplications(0)) {
+            if (info.packageName.equalsIgnoreCase(requested)) return info.packageName;
+            try {
+                String label = manager.getApplicationLabel(info).toString();
+                if (label.equalsIgnoreCase(requested)) {
+                    exactLabel = info.packageName;
+                    break;
+                }
+                if (label.toLowerCase(Locale.US).contains(requested.toLowerCase(Locale.US))) {
+                    partialLabel = info.packageName;
+                    partialMatches++;
+                }
+            } catch (Exception ignored) { }
+        }
+        if (exactLabel != null) return exactLabel;
+        if (partialMatches == 1) return partialLabel;
+        return null;
     }
 
     private JSONObject volumeInfo() throws Exception {
