@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
  recent=new TextView(this);recent.setTextColor(Color.WHITE);recent.setTextSize(16);root.addView(recent);
  Button reconnect=new Button(this);reconnect.setText("Conectar dispositivo reciente");root.addView(reconnect);
  TextView foot=new TextView(this);foot.setTextColor(0xFFB0BEC5);foot.setText("Servidor local en puerto 8765. Se inicia al encender la TV. Ambos equipos deben usar la misma Wi-Fi.");root.addView(foot);
- setContentView(root);newQr.setOnClickListener(v->generateQr());reconnect.setOnClickListener(v->requestReconnect());refreshRecent();generateQr();
+ NeonUi.apply(root);setContentView(root);newQr.setOnClickListener(v->generateQr());reconnect.setOnClickListener(v->requestReconnect());refreshRecent();generateQr();
  TvAgentUpdater.check(this,updateInfo,updateButton);
  }
  private String getInstalledVersion(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "desconocida";}}
