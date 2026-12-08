@@ -9,6 +9,9 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.*;
 import android.content.*;
+import android.net.Uri;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
 import org.json.JSONObject;
@@ -19,6 +22,9 @@ public class MainActivity extends Activity {
     private TextView status, device;
     private EditText relayUrl, relayToken;
     private SharedPreferences prefs;
+    private TextView updateInfo;
+    private Button updateButton;
+    private String updateApkUrl;
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
@@ -35,6 +41,19 @@ public class MainActivity extends Activity {
         title.setTextSize(27);
         title.setTextColor(Color.WHITE);
         root.addView(title);
+
+        updateInfo = new TextView(this);
+        updateInfo.setTextColor(Color.WHITE);
+        updateInfo.setTextSize(16);
+        updateInfo.setPadding(0, 14, 0, 4);
+        updateInfo.setVisibility(ViewGroup.GONE);
+        root.addView(updateInfo);
+
+        updateButton = new Button(this);
+        updateButton.setText("Actualizar ahora");
+        updateButton.setVisibility(ViewGroup.GONE);
+        root.addView(updateButton);
+        updateButton.setOnClickListener(v -> installAvailableUpdate());
 
         device = new TextView(this);
         device.setTextColor(Color.WHITE);
@@ -91,10 +110,144 @@ public class MainActivity extends Activity {
         saveRelay.setOnClickListener(v -> saveRelaySettings());
 
         updateDevice();
+        checkForUpdates();
         if (hasPairing()) {
             startBridgeService();
             reconnectSaved();
         }
+    }
+
+
+    private void checkForUpdates() {
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                URL url = new URL("https://api.github.com/repos/jonagavilan06-tech/-JG-TV-Bridge/releases/latest");
+                c = (HttpURLConnection) url.openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(10000);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setRequestProperty("User-Agent", "JG-TV-Bridge-Updater");
+                int code = c.getResponseCode();
+                if (code != 200) return;
+                BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+                StringBuilder body = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) body.append(line);
+                reader.close();
+
+                JSONObject release = new JSONObject(body.toString());
+                String latest = release.optString("tag_name", "").replaceFirst("^[vV]", "");
+                String current;
+                try {
+                    current = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                } catch (Exception e) {
+                    current = "0.0.0";
+                }
+                String apkUrl = null;
+                org.json.JSONArray assets = release.optJSONArray("assets");
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject asset = assets.getJSONObject(i);
+                        if ("mobile-release.apk".equals(asset.optString("name"))) {
+                            apkUrl = asset.optString("browser_download_url", null);
+                            break;
+                        }
+                    }
+                }
+                if (apkUrl != null && compareVersions(latest, current) > 0) {
+                    final String version = latest;
+                    final String downloadUrl = apkUrl;
+                    runOnUiThread(() -> {
+                        updateApkUrl = downloadUrl;
+                        updateInfo.setText("Nueva versión disponible: " + version + "\nVersión instalada: " + current);
+                        updateInfo.setVisibility(ViewGroup.VISIBLE);
+                        updateButton.setVisibility(ViewGroup.VISIBLE);
+                    });
+                }
+            } catch (Exception e) {
+                android.util.Log.w("JGTVBridge", "No se pudo comprobar actualizaciones", e);
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
+    }
+
+    private int compareVersions(String first, String second) {
+        String[] a = first.split("\\.");
+        String[] b = second.split("\\.");
+        int count = Math.max(a.length, b.length);
+        for (int i = 0; i < count; i++) {
+            int x = i < a.length ? parseVersionPart(a[i]) : 0;
+            int y = i < b.length ? parseVersionPart(b[i]) : 0;
+            if (x != y) return Integer.compare(x, y);
+        }
+        return 0;
+    }
+
+    private int parseVersionPart(String value) {
+        String digits = value.replaceAll("[^0-9].*$", "");
+        try { return Integer.parseInt(digits); }
+        catch (Exception e) { return 0; }
+    }
+
+    private void installAvailableUpdate() {
+        if (updateApkUrl == null || updateApkUrl.isEmpty()) {
+            checkForUpdates();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Intent permission = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(permission);
+            status.setText("Autoriza a JG TV Bridge a instalar actualizaciones y vuelve a pulsar Actualizar ahora.");
+            return;
+        }
+
+        updateButton.setEnabled(false);
+        updateButton.setText("Descargando actualización…");
+        final String downloadUrl = updateApkUrl;
+        new Thread(() -> {
+            HttpURLConnection c = null;
+            try {
+                File folder = new File(getCacheDir(), "updates");
+                if (!folder.exists() && !folder.mkdirs()) throw new IOException("No se pudo crear la carpeta de actualización.");
+                File apk = new File(folder, "mobile-release.apk");
+                c = (HttpURLConnection) new URL(downloadUrl).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setInstanceFollowRedirects(true);
+                int code = c.getResponseCode();
+                if (code != 200) throw new IOException("Descarga fallida (HTTP " + code + ").");
+                InputStream in = c.getInputStream();
+                FileOutputStream out = new FileOutputStream(apk);
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                out.flush();
+                out.close();
+                in.close();
+
+                Uri apkUri = FileProvider.getUriForFile(this,
+                        getPackageName() + ".fileprovider", apk);
+                Intent install = new Intent(Intent.ACTION_VIEW);
+                install.setDataAndType(apkUri, "application/vnd.android.package-archive");
+                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                runOnUiThread(() -> {
+                    updateButton.setEnabled(true);
+                    updateButton.setText("Actualizar ahora");
+                    startActivity(install);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    updateButton.setEnabled(true);
+                    updateButton.setText("Reintentar actualización");
+                    status.setText("No se pudo instalar la actualización: " + e.getMessage());
+                });
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }).start();
     }
 
     private void startBridgeService() {
