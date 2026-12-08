@@ -117,7 +117,7 @@ public class BridgeServerService extends Service {
                 code = 200;
                 response = new JSONObject()
                         .put("app", "JG TV Bridge Agent")
-                        .put("version", "0.3.0")
+                        .put("version", BuildConfig.VERSION_NAME)
                         .put("status", "online")
                         .put("device", android.os.Build.MODEL)
                         .put("capabilities", new org.json.JSONArray()
