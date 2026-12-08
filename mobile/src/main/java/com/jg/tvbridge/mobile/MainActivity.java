@@ -227,55 +227,87 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdates() {
+        updateInfo.setVisibility(ViewGroup.VISIBLE);
+        updateInfo.setText("Buscando actualizaciones de JG TV Bridge Mobile…");
+        updateButton.setVisibility(ViewGroup.GONE);
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
-                URL url = new URL("https://api.github.com/repos/jonagavilan06-tech/-JG-TV-Bridge/releases/latest");
+                // Las versiones móviles usan etiquetas vX.Y.Z. Se excluyen expresamente
+                // las publicaciones tvagent-vX.Y.Z del agente instalado en el televisor.
+                URL url = new URL("https://api.github.com/repos/jonagavilan06-tech/-JG-TV-Bridge/releases?per_page=100");
                 c = (HttpURLConnection) url.openConnection();
-                c.setConnectTimeout(10000);
-                c.setReadTimeout(10000);
+                c.setConnectTimeout(12000);
+                c.setReadTimeout(12000);
                 c.setRequestProperty("Accept", "application/vnd.github+json");
-                c.setRequestProperty("User-Agent", "JG-TV-Bridge-Updater");
+                c.setRequestProperty("User-Agent", "JG-TV-Bridge-Mobile-Updater");
                 int code = c.getResponseCode();
-                if (code != 200) return;
+                if (code != 200) throw new IOException("GitHub respondió HTTP " + code);
                 BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
                 StringBuilder body = new StringBuilder();
                 String line;
                 while ((line = reader.readLine()) != null) body.append(line);
                 reader.close();
 
-                JSONObject release = new JSONObject(body.toString());
-                String latest = release.optString("tag_name", "").replaceFirst("^[vV]", "");
+                org.json.JSONArray releases = new org.json.JSONArray(body.toString());
                 String current;
                 try {
                     current = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
                 } catch (Exception e) {
                     current = "0.0.0";
                 }
-                final String installedVersion = current;
-                String apkUrl = null;
-                org.json.JSONArray assets = release.optJSONArray("assets");
-                if (assets != null) {
-                    for (int i = 0; i < assets.length(); i++) {
-                        JSONObject asset = assets.getJSONObject(i);
+
+                String bestVersion = null;
+                String bestApkUrl = null;
+                for (int i = 0; i < releases.length(); i++) {
+                    JSONObject release = releases.getJSONObject(i);
+                    if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) continue;
+                    String tag = release.optString("tag_name", "");
+                    // Solo etiquetas móviles vX.Y.Z; nunca tvagent-vX.Y.Z.
+                    if (!tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")) continue;
+                    String version = tag.substring(1);
+                    if (compareVersions(version, current) <= 0) continue;
+
+                    org.json.JSONArray assets = release.optJSONArray("assets");
+                    if (assets == null) continue;
+                    for (int j = 0; j < assets.length(); j++) {
+                        JSONObject asset = assets.getJSONObject(j);
                         if ("mobile-release.apk".equals(asset.optString("name"))) {
-                            apkUrl = asset.optString("browser_download_url", null);
-                            break;
+                            String candidate = asset.optString("browser_download_url", "");
+                            if (candidate.startsWith("https://github.com/") &&
+                                    (bestVersion == null || compareVersions(version, bestVersion) > 0)) {
+                                bestVersion = version;
+                                bestApkUrl = candidate;
+                            }
                         }
                     }
                 }
-                if (apkUrl != null && compareVersions(latest, current) > 0) {
-                    final String version = latest;
-                    final String downloadUrl = apkUrl;
-                    runOnUiThread(() -> {
+
+                final String installedVersion = current;
+                final String foundVersion = bestVersion;
+                final String downloadUrl = bestApkUrl;
+                runOnUiThread(() -> {
+                    if (foundVersion != null && downloadUrl != null) {
                         updateApkUrl = downloadUrl;
-                        updateInfo.setText("Nueva versión disponible: " + version + "\nVersión instalada: " + installedVersion);
+                        updateInfo.setText("Nueva versión disponible: " + foundVersion +
+                                "\\nVersión instalada: " + installedVersion);
+                        updateButton.setText("Actualizar ahora");
                         updateInfo.setVisibility(ViewGroup.VISIBLE);
                         updateButton.setVisibility(ViewGroup.VISIBLE);
-                    });
-                }
+                    } else {
+                        updateApkUrl = null;
+                        updateInfo.setText("JG TV Bridge Mobile está actualizado. Versión instalada: " + installedVersion);
+                        updateInfo.setVisibility(ViewGroup.VISIBLE);
+                        updateButton.setVisibility(ViewGroup.GONE);
+                    }
+                });
             } catch (Exception e) {
-                android.util.Log.w("JGTVBridge", "No se pudo comprobar actualizaciones", e);
+                runOnUiThread(() -> {
+                    updateInfo.setText("No se pudo comprobar la actualización. Comprueba tu conexión y vuelve a abrir la aplicación. (" + e.getMessage() + ")");
+                    updateInfo.setVisibility(ViewGroup.VISIBLE);
+                    updateButton.setVisibility(ViewGroup.GONE);
+                });
+                android.util.Log.w("JGTVBridge", "No se pudo comprobar actualizaciones móviles", e);
             } finally {
                 if (c != null) c.disconnect();
             }
