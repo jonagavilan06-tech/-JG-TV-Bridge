@@ -51,6 +51,21 @@ public class MousePadActivity extends Activity {
         status.setPadding(0, 10, 0, 8);
         root.addView(status);
 
+        Button select = new Button(this);
+        select.setText("OK / SELECCIONAR EN TV");
+        root.addView(select);
+        select.setOnClickListener(v -> TvCommandClient.send(this, "mouse_select", new JSONObject(), status));
+
+        Button hide = new Button(this);
+        hide.setText("OCULTAR FLECHA");
+        root.addView(hide);
+        hide.setOnClickListener(v -> TvCommandClient.send(this, "pointer_hide", new JSONObject(), status));
+
+        Button show = new Button(this);
+        show.setText("MOSTRAR FLECHA");
+        root.addView(show);
+        show.setOnClickListener(v -> TvCommandClient.send(this, "pointer_show", new JSONObject(), status));
+
         Button back = new Button(this);
         back.setText("Volver al control remoto");
         root.addView(back);
