@@ -9,8 +9,8 @@ android {
   applicationId 'com.jg.tvbridge.agent'
   minSdk 24
   targetSdk 28
-  versionCode 12
-  versionName '0.3.9'
+  versionCode 13
+  versionName '0.4.0'
  }
  signingConfigs {
   release {
