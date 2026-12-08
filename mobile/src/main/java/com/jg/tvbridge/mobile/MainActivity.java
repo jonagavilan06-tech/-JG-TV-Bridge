@@ -104,6 +104,10 @@ public class MainActivity extends Activity {
         disney.setText("Abrir Disney+");
         root.addView(disney);
 
+        Button listApps = new Button(this);
+        listApps.setText("Detectar todas las aplicaciones de la TV");
+        root.addView(listApps);
+
         TextView operaTitle = new TextView(this);
         operaTitle.setText("PRUEBA DE INSTRUCCIONES PARA OPERA");
         operaTitle.setTextColor(Color.WHITE);
@@ -163,6 +167,7 @@ public class MainActivity extends Activity {
 
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
+        status.setTextIsSelectable(true);
         status.setPadding(0, 18, 0, 0);
         root.addView(status);
 
@@ -200,6 +205,7 @@ public class MainActivity extends Activity {
         netflix.setOnClickListener(v -> openTvApp("netflix"));
         prime.setOnClickListener(v -> openTvApp("prime_video"));
         disney.setOnClickListener(v -> openTvApp("disney_plus"));
+        listApps.setOnClickListener(v -> sendTvCommand("list_apps", new JSONObject()));
         executeOperaCommand.setOnClickListener(v ->
                 executeOperaInstruction(operaCommandInput.getText().toString()));
         saveRelay.setOnClickListener(v -> saveRelaySettings());
@@ -532,7 +538,11 @@ public class MainActivity extends Activity {
                 JSONObject result = new JSONObject(response.toString());
                 if (code == 200 && result.optBoolean("ok", false)) {
                     JSONObject data = result.optJSONObject("result");
-                    message = "Orden ejecutada.\n" + (data == null ? result.toString(2) : data.toString(2));
+                    if ("list_apps".equals(action) && data != null) {
+                        message = formatInstalledApps(data);
+                    } else {
+                        message = "Orden ejecutada.\n" + (data == null ? result.toString(2) : data.toString(2));
+                    }
                 } else {
                     message = "La TV no pudo ejecutar la orden.\n" + result.toString(2);
                 }
@@ -544,6 +554,27 @@ public class MainActivity extends Activity {
             final String outputMessage = message;
             runOnUiThread(() -> status.setText(outputMessage));
         }).start();
+    }
+
+    private String formatInstalledApps(JSONObject data) {
+        org.json.JSONArray apps = data.optJSONArray("apps");
+        if (apps == null) return "La TV respondió, pero no envió la lista de aplicaciones.";
+        StringBuilder output = new StringBuilder();
+        output.append("APLICACIONES DETECTADAS EN LA TV: ")
+                .append(data.optInt("count", apps.length())).append("\n\n");
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.optJSONObject(i);
+            if (app == null) continue;
+            output.append(i + 1).append(". ")
+                    .append(app.optString("name", "Sin nombre")).append("\n")
+                    .append("Paquete: ").append(app.optString("package", "desconocido")).append("\n")
+                    .append("Tipo: ").append("system".equals(app.optString("type")) ? "Sistema" : "Usuario")
+                    .append(" | ").append(app.optBoolean("launchable") ? "Se puede abrir" : "Sin acceso de inicio")
+                    .append(app.optBoolean("enabled", true) ? "" : " | Deshabilitada")
+                    .append("\n\n");
+        }
+        output.append("La lista incluye aplicaciones que Android no permite abrir directamente.");
+        return output.toString();
     }
 
     private void scanQr() {
