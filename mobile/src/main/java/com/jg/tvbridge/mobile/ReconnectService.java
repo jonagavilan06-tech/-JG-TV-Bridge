@@ -18,6 +18,9 @@ public class ReconnectService extends Service {
     private OkHttpClient relayClient;
     private WebSocket relaySocket;
     private boolean relayConnecting;
+    private String lastNotificationText = "";
+    private int reconnectAttempts;
+    private Runnable reconnectTask;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -80,11 +83,18 @@ public class ReconnectService extends Service {
             return;
         }
         relayConnecting = true;
-        update("Conectando con el relay seguro…");
+        if (reconnectAttempts == 0 && lastNotificationText.isEmpty()) {
+            update("Conectando con el relay seguro…");
+        }
 
         relaySocket = relayClient.newWebSocket(request, new WebSocketListener() {
             @Override public void onOpen(WebSocket webSocket, Response response) {
                 relayConnecting = false;
+                reconnectAttempts = 0;
+                if (reconnectTask != null) {
+                    handler.removeCallbacks(reconnectTask);
+                    reconnectTask = null;
+                }
                 update("Relay conectado. Esperando solicitudes de ChatGPT.");
             }
 
@@ -99,20 +109,42 @@ public class ReconnectService extends Service {
             @Override public void onClosed(WebSocket webSocket, int code, String reason) {
                 relaySocket = null;
                 relayConnecting = false;
+                if (active) update("Relay desconectado. Reintentando conexión…");
                 scheduleRelayReconnect();
             }
 
             @Override public void onFailure(WebSocket webSocket, Throwable error, Response response) {
                 relaySocket = null;
                 relayConnecting = false;
-                update("Relay desconectado. Reintentando conexión…");
+                String detail;
+                if (response != null) {
+                    detail = "HTTP " + response.code();
+                } else if (error != null && error.getMessage() != null
+                        && !error.getMessage().trim().isEmpty()) {
+                    detail = error.getMessage().trim();
+                } else {
+                    detail = "sin respuesta del servidor";
+                }
+                if (detail.length() > 65) detail = detail.substring(0, 65);
+                update("Relay desconectado (" + detail + "). Reintentando…");
                 scheduleRelayReconnect();
             }
         });
     }
 
     private void scheduleRelayReconnect() {
-        if (active) handler.postDelayed(this::connectRelayIfConfigured, 8000);
+        if (!active) return;
+
+        // Backoff: 8, 16, 32 y luego 60 segundos para evitar avisos y reintentos constantes.
+        long delay = Math.min(60000L, 8000L * (1L << Math.min(reconnectAttempts, 3)));
+        reconnectAttempts++;
+
+        if (reconnectTask != null) handler.removeCallbacks(reconnectTask);
+        reconnectTask = () -> {
+            reconnectTask = null;
+            connectRelayIfConfigured();
+        };
+        handler.postDelayed(reconnectTask, delay);
     }
 
     private void handleRelayMessage(WebSocket socket, String raw) {
@@ -282,7 +314,9 @@ public class ReconnectService extends Service {
 
     private void update(String s) {
         handler.post(() -> {
-            if (active) ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+            if (!active || s.equals(lastNotificationText)) return;
+            lastNotificationText = s;
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
                     .notify(7, notification(s));
         });
     }
