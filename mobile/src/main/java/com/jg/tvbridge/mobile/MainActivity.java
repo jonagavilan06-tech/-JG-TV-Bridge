@@ -104,6 +104,33 @@ public class MainActivity extends Activity {
         disney.setText("Abrir Disney+");
         root.addView(disney);
 
+        TextView operaTitle = new TextView(this);
+        operaTitle.setText("PRUEBA DE INSTRUCCIONES PARA OPERA");
+        operaTitle.setTextColor(Color.WHITE);
+        operaTitle.setTextSize(18);
+        operaTitle.setPadding(0, 24, 0, 8);
+        root.addView(operaTitle);
+
+        TextView operaDescription = new TextView(this);
+        operaDescription.setText("Escribe qué quieres hacer en Opera. Ejemplo: Abre Opera y busca YouTube.com");
+        operaDescription.setTextColor(Color.LTGRAY);
+        operaDescription.setTextSize(14);
+        root.addView(operaDescription);
+
+        EditText operaCommandInput = new EditText(this);
+        operaCommandInput.setTextColor(Color.WHITE);
+        operaCommandInput.setHintTextColor(Color.LTGRAY);
+        operaCommandInput.setHint("Escribe una instrucción para Opera…");
+        operaCommandInput.setMinLines(2);
+        operaCommandInput.setMaxLines(4);
+        operaCommandInput.setGravity(Gravity.TOP | Gravity.START);
+        root.addView(operaCommandInput, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        Button executeOperaCommand = new Button(this);
+        executeOperaCommand.setText("Ejecutar en Opera");
+        root.addView(executeOperaCommand);
+
         TextView relayTitle = new TextView(this);
         relayTitle.setText("CONEXIÓN CON CHATGPT");
         relayTitle.setTextColor(Color.WHITE);
@@ -173,6 +200,8 @@ public class MainActivity extends Activity {
         netflix.setOnClickListener(v -> openTvApp("netflix"));
         prime.setOnClickListener(v -> openTvApp("prime_video"));
         disney.setOnClickListener(v -> openTvApp("disney_plus"));
+        executeOperaCommand.setOnClickListener(v ->
+                executeOperaInstruction(operaCommandInput.getText().toString()));
         saveRelay.setOnClickListener(v -> saveRelaySettings());
 
         updateDevice();
@@ -408,6 +437,57 @@ public class MainActivity extends Activity {
             sendTvCommand("open_app", new JSONObject().put("app", app));
         } catch (Exception e) {
             status.setText("No se pudo preparar la orden: " + e.getMessage());
+        }
+    }
+
+    private void executeOperaInstruction(String instruction) {
+        String text = instruction == null ? "" : instruction.trim();
+        if (text.isEmpty()) {
+            status.setText("Escribe una instrucción para Opera.");
+            return;
+        }
+
+        String lower = text.toLowerCase(java.util.Locale.ROOT);
+        String query = null;
+
+        int searchMarker = lower.indexOf("y busca");
+        if (searchMarker >= 0) {
+            query = text.substring(searchMarker + "y busca".length()).trim();
+        } else if (lower.startsWith("busca ")) {
+            query = text.substring("busca ".length()).trim();
+            String lowerQuery = query.toLowerCase(java.util.Locale.ROOT);
+            int operaSuffix = lowerQuery.lastIndexOf(" en opera");
+            if (operaSuffix >= 0) query = query.substring(0, operaSuffix).trim();
+        } else if (lower.startsWith("abre opera") || lower.startsWith("abrir opera")) {
+            query = null;
+        } else {
+            query = text;
+        }
+
+        if (query != null) {
+            query = query.replaceAll("^[\\\"']+|[\\\"']+$", "").trim();
+            if (query.isEmpty()) {
+                status.setText("Indica qué quieres buscar o qué página quieres abrir.");
+                return;
+            }
+        }
+
+        try {
+            JSONObject parameters = new JSONObject();
+            if (query != null) {
+                String url;
+                if (query.matches("(?i)^(https?://)?([a-z0-9-]+\\.)+[a-z]{2,}(:[0-9]+)?(/.*)?$")) {
+                    url = query.matches("(?i)^https?://.*")
+                            ? query : "https://" + query;
+                } else {
+                    url = "https://www.google.com/search?q="
+                            + java.net.URLEncoder.encode(query, "UTF-8");
+                }
+                parameters.put("url", url);
+            }
+            sendTvCommand("open_opera", parameters);
+        } catch (Exception e) {
+            status.setText("No se pudo preparar la instrucción para Opera: " + e.getMessage());
         }
     }
 
